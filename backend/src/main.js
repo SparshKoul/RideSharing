@@ -35,7 +35,11 @@ app.set('trust proxy', 1);
 
 // CORS_ORIGIN = comma-separated list of allowed frontend origins (e.g. https://rideezz.vercel.app).
 // Unset (local dev) allows any origin.
-const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean);
+// Browsers send the origin without a trailing slash, so strip any pasted one ("https://x.app/" → "https://x.app").
+const allowedOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
 // The event stream carries the JWT in its query string, so it is never written to the access log.
 const isEventStream = (req) => req.originalUrl.startsWith('/api/events');
