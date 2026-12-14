@@ -1,24 +1,28 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { MapPin, Navigation, Search, X, Check } from 'lucide-react';
+import React, { useState, useRef, useEffect, useId } from 'react';
+import { MapPin, X, Check } from 'lucide-react';
 import { MOCK_LOCATIONS } from '../data/locations';
 
 export default function LocationInput({
   label,
   value,
   onChange,
-  placeholder = 'Search location...',
+  placeholder = 'Search location',
   isPickup = false,
   error,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState(value?.name || '');
   const containerRef = useRef(null);
+  const inputRef = useRef(null);
+  const id = useId();
+  const listId = `${id}-list`;
+  const errorId = `${id}-error`;
 
   useEffect(() => {
     setSearchQuery(value?.name || '');
   }, [value]);
 
-  // Click outside listener
+  // Close and restore the committed value when focus or a click leaves the field
   useEffect(() => {
     function handleClickOutside(event) {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
@@ -27,18 +31,24 @@ export default function LocationInput({
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('focusin', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('focusin', handleClickOutside);
+    };
   }, [value]);
 
+  const query = searchQuery.toLowerCase();
   const filteredLocations = MOCK_LOCATIONS.filter((loc) =>
-    loc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    loc.address.toLowerCase().includes(searchQuery.toLowerCase())
+    loc.name.toLowerCase().includes(query) ||
+    loc.address.toLowerCase().includes(query)
   );
 
   const handleSelect = (loc) => {
     onChange(loc);
     setSearchQuery(loc.name);
     setIsOpen(false);
+    inputRef.current?.focus();
   };
 
   const handleClear = (e) => {
@@ -46,115 +56,129 @@ export default function LocationInput({
     onChange(null);
     setSearchQuery('');
     setIsOpen(true);
+    inputRef.current?.focus();
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      setIsOpen(false);
+      setSearchQuery(value?.name || '');
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setIsOpen(true);
+      containerRef.current?.querySelector('[data-option]')?.focus();
+    } else if (e.key === 'Enter' && isOpen && filteredLocations.length) {
+      e.preventDefault();
+      handleSelect(filteredLocations[0]);
+    }
+  };
+
+  const handleOptionKeyDown = (e) => {
+    const options = [...containerRef.current.querySelectorAll('[data-option]')];
+    const i = options.indexOf(e.currentTarget);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      options[Math.min(i + 1, options.length - 1)]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      (i === 0 ? inputRef.current : options[i - 1])?.focus();
+    } else if (e.key === 'Escape') {
+      setIsOpen(false);
+      inputRef.current?.focus();
+    }
   };
 
   return (
     <div className="relative w-full" ref={containerRef}>
-      {label && (
-        <label className="block font-neo-mono text-[11px] font-black uppercase text-[#A5A1CE] tracking-wider mb-1.5">
-          {label}
-        </label>
-      )}
+      <label htmlFor={id} className="sr-only">
+        {label || (isPickup ? 'Pickup location' : 'Dropoff location')}
+      </label>
 
-      {/* Input container */}
       <div
-        onClick={() => setIsOpen(true)}
-        className={`relative flex items-center gap-3 px-3.5 py-3 rounded-xl border-2 transition-all bg-[#08071E] cursor-text ${
-          isOpen
-            ? 'border-[#D4FF00] shadow-[3px_3px_0_#3B38F5]'
-            : error
-            ? 'border-red-400'
-            : 'border-white/15 hover:border-white/30 shadow-[2px_2px_0_#0B0630]'
+        onClick={() => inputRef.current?.focus()}
+        className={`flex cursor-text items-center gap-4 rounded-lg bg-[#f3f3f3] px-4 py-3.5 transition-shadow focus-within:ring-2 focus-within:ring-black ${
+          error ? 'ring-2 ring-[#c0392b]' : ''
         }`}
       >
-        <div
-          className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${
-            isPickup
-              ? 'bg-[#3B38F5] border-[#08071E] text-white'
-              : 'bg-[#D4FF00] border-[#08071E] text-[#08071E]'
-          }`}
-        >
-          {isPickup ? <Navigation size={14} /> : <MapPin size={14} />}
-        </div>
+        <span
+          className={`relative z-10 h-2.5 w-2.5 shrink-0 bg-black ring-4 ring-[#f3f3f3] ${isPickup ? 'rounded-full' : ''}`}
+          aria-hidden="true"
+        />
 
         <input
+          ref={inputRef}
+          id={id}
           type="text"
+          role="combobox"
+          autoComplete="off"
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          aria-controls={listId}
+          aria-invalid={!!error}
+          aria-describedby={error ? errorId : undefined}
           value={searchQuery}
           onChange={(e) => {
             setSearchQuery(e.target.value);
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="w-full bg-transparent text-sm font-neo-grotesk font-semibold text-white placeholder-neutral-500 focus:outline-none"
+          className="w-full min-w-0 bg-transparent text-base font-medium text-black placeholder:text-[#757575] focus:outline-none"
         />
 
         {searchQuery && (
           <button
             type="button"
             onClick={handleClear}
-            className="text-neutral-400 hover:text-white p-1 rounded transition-colors cursor-pointer"
+            aria-label={`Clear ${label || (isPickup ? 'pickup' : 'dropoff')}`}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#5e5e5e] hover:bg-[#e2e2e2] hover:text-black focus-visible:outline-2 focus-visible:outline-black"
           >
-            <X size={14} />
+            <X size={16} />
           </button>
         )}
       </div>
 
       {error && (
-        <span className="block font-neo-mono text-[10px] text-red-400 font-bold uppercase mt-1 tracking-wider">
+        <p id={errorId} className="mt-1.5 text-sm font-medium text-[#c0392b]">
           {error}
-        </span>
+        </p>
       )}
 
-      {/* Autocomplete Dropdown */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 mt-1.5 z-40 bg-[#121033] border-2 border-[#D4FF00] rounded-xl shadow-[4px_4px_0_#08071E] overflow-hidden max-h-64 overflow-y-auto animate-in fade-in duration-150">
-          <div className="p-2 border-b border-white/10 font-neo-mono text-[10px] font-black uppercase text-[#A5A1CE] tracking-wider flex items-center justify-between">
-            <span>Sample Locations (Select One)</span>
-            <span className="text-[#D4FF00]">{filteredLocations.length} results</span>
-          </div>
-
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={`${label || 'Location'} suggestions`}
+          className="absolute left-0 right-0 top-full z-40 mt-2 max-h-72 overflow-y-auto rounded-xl border border-[#e2e2e2] bg-white py-1 shadow-[0_4px_16px_rgba(0,0,0,0.16)]"
+        >
           {filteredLocations.length > 0 ? (
-            <div className="divide-y divide-white/5">
-              {filteredLocations.map((loc) => {
-                const isCurrent = value?.id === loc.id;
-                return (
-                  <div
-                    key={loc.id}
-                    onClick={() => handleSelect(loc)}
-                    className={`p-3 flex items-start gap-3 hover:bg-white/10 transition-colors cursor-pointer ${
-                      isCurrent ? 'bg-[#3B38F5]/20' : ''
-                    }`}
-                  >
-                    <div className="w-6 h-6 rounded-md bg-[#08071E] border border-white/20 flex items-center justify-center text-[#D4FF00] shrink-0 mt-0.5">
-                      <MapPin size={12} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-neo-heading text-xs sm:text-sm font-black uppercase text-white truncate">
-                          {loc.name}
-                        </span>
-                        {loc.tag && (
-                          <span className="font-neo-mono text-[9px] font-black uppercase px-1.5 py-0.2 bg-[#D4FF00] text-[#08071E] rounded shrink-0">
-                            {loc.tag}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] font-neo-grotesk text-[#A5A1CE] truncate mt-0.5">
-                        {loc.address}
-                      </p>
-                    </div>
-                    {isCurrent && (
-                      <Check size={14} className="text-[#D4FF00] shrink-0 mt-1" strokeWidth={3} />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            filteredLocations.map((loc) => {
+              const isCurrent = value?.id === loc.id;
+              return (
+                <button
+                  key={loc.id}
+                  type="button"
+                  role="option"
+                  aria-selected={isCurrent}
+                  data-option
+                  onClick={() => handleSelect(loc)}
+                  onKeyDown={handleOptionKeyDown}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[#f6f6f6] focus:bg-[#f6f6f6] focus:outline-none"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#efefef]" aria-hidden="true">
+                    <MapPin size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base font-medium">{loc.name}</span>
+                    <span className="block truncate text-sm text-[#5e5e5e]">{loc.address}</span>
+                  </span>
+                  {isCurrent && <Check size={18} className="shrink-0" aria-hidden="true" />}
+                </button>
+              );
+            })
           ) : (
-            <div className="p-4 text-center font-neo-mono text-xs text-neutral-400 uppercase">
-              No matching locations found
-            </div>
+            <p className="px-4 py-4 text-sm text-[#5e5e5e]">No matching locations</p>
           )}
         </div>
       )}

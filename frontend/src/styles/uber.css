@@ -1,0 +1,278 @@
+/* ============================================================
+   RideEzz design layer: black / white, pill controls, soft greys.
+   Shared primitives live here so every screen stays consistent.
+   ============================================================ */
+
+:root {
+  --uber-black: #000000;
+  --uber-text: #000000;
+  --uber-body: #5e5e5e;
+  --uber-muted: #757575;
+  --uber-canvas: #ffffff;
+  --uber-soft: #efefef;
+  --uber-softer: #f6f6f6;
+  --uber-pressed: #e2e2e2;
+  --uber-border: #e2e2e2;
+  --uber-border-strong: #cbcbcb;
+  --uber-success: #05944f;
+  --uber-radius: 16px;
+  --uber-font: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --font-heading: var(--uber-font);
+  --font-mono: var(--uber-font);
+  --font-grotesk: var(--uber-font);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--uber-canvas);
+  color: var(--uber-text);
+  font-family: var(--uber-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Legacy type helpers still referenced by a few components */
+.font-neo-heading,
+.font-neo-grotesk,
+.font-neo-mono {
+  font-family: var(--uber-font);
+  letter-spacing: normal;
+}
+
+.font-neo-heading {
+  font-weight: 700;
+}
+
+.font-neo-mono {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- Primitives ---------------- */
+.uber-page {
+  min-height: 100vh;
+  background: var(--uber-canvas);
+  color: var(--uber-text);
+}
+
+.uber-card {
+  background: var(--uber-canvas);
+  border: 1px solid var(--uber-border);
+  border-radius: var(--uber-radius);
+}
+
+.uber-card-soft {
+  background: var(--uber-softer);
+  border-radius: var(--uber-radius);
+}
+
+.uber-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.8rem 1.4rem;
+  font-family: var(--uber-font);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.uber-btn:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+.uber-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.uber-btn-primary,
+.uber-btn-dark {
+  background: #000000;
+  color: #ffffff;
+}
+
+.uber-btn-primary:hover:not(:disabled),
+.uber-btn-dark:hover:not(:disabled) {
+  background: #333333;
+}
+
+.uber-btn-ghost {
+  background: var(--uber-soft);
+  color: #000000;
+}
+
+.uber-btn-ghost:hover:not(:disabled) {
+  background: var(--uber-pressed);
+}
+
+.uber-btn-danger {
+  background: #fdecec;
+  color: #b3261e;
+}
+
+.uber-btn-danger:hover:not(:disabled) {
+  background: #f9d6d6;
+}
+
+.uber-btn-sm {
+  padding: 0.5rem 0.95rem;
+  font-size: 0.85rem;
+}
+
+.uber-btn-block {
+  width: 100%;
+}
+
+.uber-input {
+  width: 100%;
+  background: var(--uber-soft);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  padding: 0.8rem 1rem;
+  color: #000000;
+  font-family: var(--uber-font);
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.uber-input::placeholder {
+  color: var(--uber-muted);
+}
+
+.uber-input:focus {
+  border-color: #000000;
+  background: #ffffff;
+}
+
+.uber-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #000000;
+  margin-bottom: 0.4rem;
+}
+
+.uber-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--uber-body);
+}
+
+.uber-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--uber-soft);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #000000;
+}
+
+.uber-stat {
+  background: var(--uber-softer);
+  border-radius: var(--uber-radius);
+  padding: 1.25rem;
+}
+
+.uber-divider {
+  border-color: var(--uber-border);
+}
+
+.uber-link {
+  color: #000000;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.uber-link:hover {
+  color: var(--uber-body);
+}
+
+.uber-table-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--uber-border);
+}
+
+.uber-table-row:last-child {
+  border-bottom: 0;
+}
+
+/* Legacy card helpers */
+.neo-card,
+.neo-card-dark {
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid var(--uber-border);
+  border-radius: var(--uber-radius);
+}
+
+/* ---------------- Leaflet ---------------- */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--uber-radius);
+  z-index: 0;
+  font-family: var(--uber-font);
+  background: #eef1ef;
+}
+
+.leaflet-control-attribution {
+  font-size: 9px !important;
+  background: rgba(255, 255, 255, 0.8) !important;
+}
+
+.leaflet-bar {
+  border: 0 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16) !important;
+}
+
+.leaflet-bar a {
+  color: #000 !important;
+}
+
+/* ---------------- Misc ---------------- */
+::selection {
+  background: #000000;
+  color: #ffffff;
+}
+
+@keyframes uber-pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.uber-pulse-soft {
+  animation: uber-pulse-soft 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uber-pulse-soft,
+  .animate-pulse,
+  .animate-spin {
+    animation: none;
+  }
+}

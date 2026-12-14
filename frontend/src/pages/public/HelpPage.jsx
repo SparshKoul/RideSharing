@@ -1,149 +1,137 @@
 import React, { useState } from 'react';
 import {
-  PhoneCall,
+  Phone,
   Mail,
-  MapPin,
-  Clock,
-  Send,
+  AtSign,
   Check,
   Copy,
   ExternalLink,
-  HelpCircle,
   Shield,
   ChevronDown,
-  ChevronUp,
   Search,
-  Phone,
-  CheckCircle2
+  CheckCircle2,
 } from 'lucide-react';
 import { useRide } from '../../hooks/useRide';
 
-// Custom SVG component for Instagram icon
-function InstagramIcon({ size = 20, className = '' }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-    </svg>
-  );
-}
-
-const CONTACT_CHANNELS = {
-  phone: {
-    primary: '+91 1800 202 2026',
-    secondary: '+91 98765 43210',
-    tel: '+9118002022026',
-    hours: '24/7 Immediate Telematics & Dispatch Help',
+const CONTACT_CHANNELS = [
+  {
+    id: 'phone',
+    icon: Phone,
+    title: 'Call support',
+    value: '+91 1800 202 2026',
+    detail: 'Toll-free, 24/7 for active ride help',
+    href: 'tel:+9118002022026',
+    action: 'Call now',
+    copyLabel: 'phone number',
   },
-  email: {
-    primary: 'support@rideezz.com',
-    secondary: 'contact@rideezz.com',
-    sla: 'Under 15 minutes average response',
+  {
+    id: 'email',
+    icon: Mail,
+    title: 'Email us',
+    value: 'support@rideezz.com',
+    detail: 'Billing, receipts and feedback. Replies in under 15 minutes.',
+    href: 'mailto:support@rideezz.com?subject=RideEzz%20Support%20Inquiry',
+    action: 'Send email',
+    copyLabel: 'email address',
   },
-  instagram: {
-    handle: '@rideezz.mobility',
-    url: 'https://instagram.com/rideezz.mobility',
-    displayUrl: 'instagram.com/rideezz.mobility',
-    desc: 'Live transit stories, fleet drop alerts & direct DM support',
+  {
+    id: 'insta',
+    icon: AtSign,
+    title: 'Instagram',
+    value: '@rideezz.mobility',
+    detail: 'Updates and direct message support',
+    href: 'https://instagram.com/rideezz.mobility',
+    action: 'Open Instagram',
+    external: true,
+    copyLabel: 'Instagram handle',
   },
-  location: {
-    address: 'Level 4, RideEzz Mobility Towers, Cyber City, Sector 24, Metro Core 110001',
-    landmark: 'Adjacent to Cyber Gateway Metro Interchange',
-  },
-};
+];
 
 const FAQS = [
   {
-    category: 'Booking & Fares',
+    category: 'Booking & fares',
     question: 'How do I book a simulated ride on RideEzz?',
-    answer: 'Select your pickup and destination from our curated locations (e.g. Chitkara University to Elante Mall), choose between any of our 6 tiers (Moto, Mini, Comfort, Premier, XL, Green EV), inspect live fare calculations, and click "Confirm Booking". Your trip is immediately routed to the dispatch mesh.',
+    answer: 'Pick your pickup and destination from the curated locations, choose a ride option, check the fare estimate and tap "Confirm booking". Your trip is sent to nearby demo drivers straight away.',
   },
   {
-    category: 'Booking & Fares',
+    category: 'Booking & fares',
     question: 'How are estimated fares calculated?',
-    answer: 'Fares use a deterministic transit formula: Base Fare + (Distance in km × Rate/km) + (Duration in mins × Rate/min). Each route uses precomputed highway metrics, guaranteeing zero hidden multipliers or surprise surge pricing.',
+    answer: 'Fare = base fare + (distance in km × rate per km) + (duration in minutes × rate per minute). Each route uses precomputed metrics, so there are no hidden multipliers or surge pricing.',
   },
   {
-    category: 'Booking & Fares',
+    category: 'Booking & fares',
     question: 'How does ride cancellation work?',
-    answer: 'While your ride is in "Searching", "Driver Assigned", or "Driver Arriving" state, you can tap "Cancel Ride", select a demo reason, and confirm. The cancellation instantly frees the captain with zero cancellation penalty fee.',
+    answer: 'While your ride is searching, assigned or the driver is arriving, tap "Cancel ride", choose a reason and confirm. There is no cancellation fee.',
   },
   {
-    category: 'Support & Inquiries',
-    question: 'What is the fastest way to get in touch with customer support?',
-    answer: 'For instant support during an active ride, call our 24/7 hotline at +91 1800 202 2026 or tap in-ride SOS. For billing queries, lost items, or general feedback, email support@rideezz.com or DM us on Instagram @rideezz.mobility.',
+    category: 'Support',
+    question: 'What is the fastest way to reach support?',
+    answer: 'During an active ride, call the 24/7 helpline at +91 1800 202 2026. For billing, lost items or feedback, email support@rideezz.com or message @rideezz.mobility on Instagram.',
   },
   {
-    category: 'Driver Workflow',
+    category: 'Drivers',
     question: 'How do drivers accept or reject requests?',
-    answer: 'When a captain is ONLINE in the top navigation, incoming ride requests populate in their dispatch feed. Tapping "Accept" binds the trip to the driver with instant turn-by-turn routing and passenger OTP verification.',
+    answer: 'When a driver is online, incoming requests appear in their request feed. Tapping "Accept" assigns the trip to that driver and starts navigation and OTP verification.',
   },
   {
-    category: 'Driver Workflow',
-    question: 'What is the driver trip progression lifecycle?',
-    answer: 'Trips follow a strict pipeline: 1) Driver Assigned → "Mark as Arriving", 2) Driver Arriving → "Start Trip" (with 4-digit OTP), 3) In Progress → "Complete Trip". Upon completion, the 82% direct commission is credited to the captain.',
+    category: 'Drivers',
+    question: 'What are the trip steps for a driver?',
+    answer: 'Driver assigned → "Mark as arriving", then driver arriving → "Start trip" (with the rider’s 4-digit OTP), then in progress → "Complete trip". The driver’s 82% share is credited on completion.',
   },
   {
-    category: 'Platform Architecture',
+    category: 'Platform',
     question: 'How is my data stored?',
-    answer: 'Accounts, trips, booking drafts, and profile details are stored in Supabase through the RideEzz backend API. Payments and live GPS are demo simulations.',
+    answer: 'Accounts, trips, booking drafts and profile details are stored in Supabase through the RideEzz backend API. Payments and live GPS are demo simulations.',
   },
   {
-    category: 'Safety & Emergency',
-    question: 'What safety features are integrated into RideEzz trips?',
-    answer: 'Every trip requires a secure 4-digit boarding OTP before the captain can initiate transit. Active rides include live GPS route tracking, one-tap emergency SOS broadcast, driver credential verification, and automated GST-compliant digital invoicing.',
+    category: 'Safety',
+    question: 'What safety features does RideEzz have?',
+    answer: 'Every trip needs a 4-digit OTP before it can start. Active rides include live route tracking, one-tap SOS, verified driver details and digital receipts.',
   },
 ];
+
+const CATEGORIES = ['All', ...new Set(FAQS.map((f) => f.category))];
+
+const INQUIRY_TYPES = [
+  'Ride assistance / fare dispute',
+  'Billing, refunds & receipts',
+  'Lost property',
+  'Driver onboarding',
+  'Business accounts',
+  'Safety & feedback',
+];
+
+const EMPTY_FORM = { name: '', email: '', phone: '', category: INQUIRY_TYPES[0], message: '' };
 
 export default function HelpPage() {
   const { addToast } = useRide();
   const [copiedField, setCopiedField] = useState(null);
 
-  // Contact Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    category: 'Ride Assistance / Fare Dispute',
-    priority: 'Normal',
-    message: '',
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedTicket, setSubmittedTicket] = useState(null);
 
-  // FAQ State
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [openIndex, setOpenIndex] = useState(0);
+  const [openQuestion, setOpenQuestion] = useState(FAQS[0].question);
 
-  const handleCopy = (text, fieldName, label) => {
-    navigator.clipboard?.writeText(text);
-    setCopiedField(fieldName);
-    if (addToast) {
-      addToast(`Copied ${label || text} to clipboard!`, 'success');
+  const updateField = (field) => (e) => setFormData((prev) => ({ ...prev, [field]: e.target.value }));
+
+  const handleCopy = async (text, fieldName, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(fieldName);
+      addToast?.(`Copied ${label}`, 'success');
+      setTimeout(() => setCopiedField(null), 2200);
+    } catch {
+      addToast?.(`Could not copy ${label}`, 'error');
     }
-    setTimeout(() => {
-      setCopiedField(null);
-    }, 2200);
   };
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
     if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
-      if (addToast) {
-        addToast('Please fill out all required fields (Name, Email, Message).', 'error');
-      }
+      addToast?.('Please fill in your name, email and message.', 'error');
       return;
     }
 
@@ -151,585 +139,221 @@ export default function HelpPage() {
     setTimeout(() => {
       const ticketId = `RR-${Math.floor(100000 + Math.random() * 900000)}`;
       setIsSubmitting(false);
-      setSubmittedTicket({
-        id: ticketId,
-        date: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        category: formData.category,
-        priority: formData.priority,
-      });
-
-      if (addToast) {
-        addToast(`Ticket #${ticketId} submitted successfully! Our dispatch team will follow up.`, 'success');
-      }
-
-      setFormData({
-        name: '',
-        email: '',
-        phone: '',
-        category: 'Ride Assistance / Fare Dispute',
-        priority: 'Normal',
-        message: '',
-      });
+      setSubmittedTicket({ id: ticketId, category: formData.category });
+      addToast?.(`Ticket ${ticketId} submitted. We'll follow up soon.`, 'success');
+      setFormData(EMPTY_FORM);
     }, 700);
   };
 
-  const categories = ['All', 'Booking & Fares', 'Support & Inquiries', 'Driver Workflow', 'Safety & Emergency', 'Platform Architecture'];
-
+  const query = search.trim().toLowerCase();
   const filteredFaqs = FAQS.filter((faq) => {
     const matchesCategory = selectedCategory === 'All' || faq.category === selectedCategory;
     const matchesSearch =
-      faq.question.toLowerCase().includes(search.toLowerCase()) ||
-      faq.answer.toLowerCase().includes(search.toLowerCase()) ||
-      faq.category.toLowerCase().includes(search.toLowerCase());
+      !query ||
+      faq.question.toLowerCase().includes(query) ||
+      faq.answer.toLowerCase().includes(query) ||
+      faq.category.toLowerCase().includes(query);
     return matchesCategory && matchesSearch;
   });
 
   return (
-    <div className="py-10 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-      {/* Page Header */}
-      <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16123F] border-2 border-[#08071E] text-[#D4FF00] font-neo-mono text-[11px] font-bold uppercase tracking-wider mb-5 shadow-[3px_3px_0_#08071E]">
-          <span className="w-2 h-2 rounded-full bg-[#D4FF00] animate-pulse" />
-          <span>24/7 SUPPORT & CONTACT DISPATCH</span>
-        </div>
-
-        <h1 className="font-neo-heading text-3xl sm:text-5xl lg:text-6xl font-black uppercase text-white tracking-tight mb-4">
-          CONTACT & <span className="text-[#D4FF00]">SUPPORT DESK</span>
-        </h1>
-        <p className="font-neo-grotesk text-sm sm:text-base text-[#A5A1CE] max-w-2xl mx-auto leading-relaxed">
-          Need assistance with your ride, billing reconciliation, safety reporting, or fleet onboarding? Connect with our team directly through our 24/7 telephone lines, direct email, or official social channels.
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8 sm:py-16">
+      <header className="max-w-2xl">
+        <h1 className="text-3xl font-bold sm:text-4xl">Help center</h1>
+        <p className="mt-3 text-base text-[#5e5e5e]">
+          Get help with a ride, billing, safety or driving with RideEzz. Search the FAQ or contact us directly.
         </p>
-      </div>
+      </header>
 
-      {/* CORE CONTACT CARDS (Phone, Email, Instagram) */}
-      <section className="mb-14 sm:mb-20">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2.5">
-            <span className="w-3 h-3 rounded-full bg-[#D4FF00] border border-[#08071E]" />
-            <h2 className="font-neo-heading text-xl sm:text-2xl font-black uppercase tracking-tight text-white">
-              DIRECT REACH CHANNELS
-            </h2>
-          </div>
-          <span className="font-neo-mono text-[11px] font-bold text-[#A5A1CE] uppercase tracking-wider hidden sm:inline-block">
-            Response SLA: &lt; 15 mins
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
-          {/* 1. CONTACT NUMBER / HELPLINE CARD */}
-          <div className="bg-[#121033] rounded-[22px] border-[3px] border-[#08071E] p-6 shadow-[6px_6px_0_#08071E] hover:translate-y-[-2px] transition-all flex flex-col justify-between relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-28 h-28 bg-[#D4FF00]/10 rounded-full blur-2xl pointer-events-none" />
-
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 rounded-xl bg-[#D4FF00] border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] flex items-center justify-center text-[#08071E]">
-                  <PhoneCall size={22} strokeWidth={2.5} />
-                </div>
-                <span className="px-2.5 py-1 rounded-md bg-[#D4FF00]/15 border border-[#D4FF00]/40 text-[#D4FF00] font-neo-mono text-[10px] font-black uppercase">
-                  TOLL-FREE 24/7
+      {/* Contact channels */}
+      <section className="mt-10" aria-labelledby="contact-heading">
+        <h2 id="contact-heading" className="text-2xl font-bold">Contact us</h2>
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {CONTACT_CHANNELS.map((ch) => {
+            const Icon = ch.icon;
+            return (
+              <div key={ch.id} className="flex flex-col rounded-2xl bg-[#f6f6f6] p-5">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#efefef]">
+                  <Icon size={20} aria-hidden="true" />
                 </span>
-              </div>
-
-              <span className="font-neo-mono text-[11px] font-bold text-[#A5A1CE] uppercase tracking-wider block mb-1">
-                Voice Telematics & Support Hotline
-              </span>
-              <h3 className="font-neo-heading text-xl lg:text-2xl font-black text-white tracking-tight mb-1">
-                {CONTACT_CHANNELS.phone.primary}
-              </h3>
-              <p className="font-neo-mono text-xs text-[#D4FF00] font-bold mb-3">
-                Alt: {CONTACT_CHANNELS.phone.secondary}
-              </p>
-              <p className="font-neo-grotesk text-xs text-neutral-300 mb-6 leading-relaxed">
-                Direct telematics control room for active ride emergencies, route deviations, and instant captain dispatch support.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 pt-4 border-t border-white/10">
-              <a
-                href={`tel:${CONTACT_CHANNELS.phone.tel}`}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-[#D4FF00] hover:bg-[#c6ec22] text-[#08071E] font-neo-heading text-xs font-black uppercase tracking-wider text-center border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] active:translate-y-0.5 transition-all flex items-center justify-center gap-1.5"
-              >
-                <Phone size={14} strokeWidth={2.5} />
-                <span>Call Now</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => handleCopy(CONTACT_CHANNELS.phone.primary, 'phone', 'Helpline Number')}
-                className="py-2.5 px-3 rounded-xl bg-[#1c184d] hover:bg-[#28226e] text-white font-neo-mono text-xs font-bold border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] transition-all flex items-center gap-1.5 cursor-pointer"
-                title="Copy phone number"
-              >
-                {copiedField === 'phone' ? (
-                  <>
-                    <Check size={14} className="text-[#D4FF00]" />
-                    <span className="text-[#D4FF00]">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={14} />
-                    <span>Copy</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* 2. EMAIL SUPPORT CARD */}
-          <div className="bg-[#121033] rounded-[22px] border-[3px] border-[#08071E] p-6 shadow-[6px_6px_0_#08071E] hover:translate-y-[-2px] transition-all flex flex-col justify-between relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-28 h-28 bg-[#3B38F5]/20 rounded-full blur-2xl pointer-events-none" />
-
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 rounded-xl bg-[#3B38F5] border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] flex items-center justify-center text-white">
-                  <Mail size={22} strokeWidth={2.5} />
+                <h3 className="mt-4 text-sm text-[#5e5e5e]">{ch.title}</h3>
+                <p className="mt-1 break-all text-xl font-bold">{ch.value}</p>
+                <p className="mt-1 flex-1 text-sm text-[#5e5e5e]">{ch.detail}</p>
+                <div className="mt-5 flex gap-2">
+                  <a
+                    href={ch.href}
+                    {...(ch.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    className="uber-btn uber-btn-primary uber-btn-sm flex-1"
+                  >
+                    {ch.action}
+                    {ch.external && <ExternalLink size={14} aria-hidden="true" />}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(ch.value, ch.id, ch.copyLabel)}
+                    className="uber-btn uber-btn-ghost uber-btn-sm"
+                    aria-label={`Copy ${ch.copyLabel}`}
+                  >
+                    {copiedField === ch.id ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                    {copiedField === ch.id ? 'Copied' : 'Copy'}
+                  </button>
                 </div>
-                <span className="px-2.5 py-1 rounded-md bg-[#3B38F5]/20 border border-[#3B38F5]/60 text-white font-neo-mono text-[10px] font-black uppercase">
-                  &lt; 15 MIN SLA
-                </span>
               </div>
-
-              <span className="font-neo-mono text-[11px] font-bold text-[#A5A1CE] uppercase tracking-wider block mb-1">
-                Official Support Desk Email
-              </span>
-              <h3 className="font-neo-heading text-lg lg:text-xl font-black text-white tracking-tight break-all mb-1">
-                {CONTACT_CHANNELS.email.primary}
-              </h3>
-              <p className="font-neo-mono text-xs text-[#A5A1CE] font-bold mb-3">
-                Alt: {CONTACT_CHANNELS.email.secondary}
-              </p>
-              <p className="font-neo-grotesk text-xs text-neutral-300 mb-6 leading-relaxed">
-                Billing inquiries, GST tax receipts, corporate account onboarding, and customer feedback with guaranteed fast ticketing.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 pt-4 border-t border-white/10">
-              <a
-                href={`mailto:${CONTACT_CHANNELS.email.primary}?subject=RideEzz%20Support%20Inquiry`}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-white hover:bg-neutral-100 text-[#08071E] font-neo-heading text-xs font-black uppercase tracking-wider text-center border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] active:translate-y-0.5 transition-all flex items-center justify-center gap-1.5"
-              >
-                <Mail size={14} strokeWidth={2.5} />
-                <span>Email Us</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => handleCopy(CONTACT_CHANNELS.email.primary, 'email', 'Support Email')}
-                className="py-2.5 px-3 rounded-xl bg-[#1c184d] hover:bg-[#28226e] text-white font-neo-mono text-xs font-bold border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] transition-all flex items-center gap-1.5 cursor-pointer"
-                title="Copy email address"
-              >
-                {copiedField === 'email' ? (
-                  <>
-                    <Check size={14} className="text-[#D4FF00]" />
-                    <span className="text-[#D4FF00]">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={14} />
-                    <span>Copy</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* 3. INSTAGRAM CHANNEL CARD */}
-          <div className="bg-[#121033] rounded-[22px] border-[3px] border-[#08071E] p-6 shadow-[6px_6px_0_#08071E] hover:translate-y-[-2px] transition-all flex flex-col justify-between relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-28 h-28 bg-pink-500/15 rounded-full blur-2xl pointer-events-none" />
-
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] flex items-center justify-center text-white">
-                  <InstagramIcon size={22} />
-                </div>
-                <span className="px-2.5 py-1 rounded-md bg-pink-500/15 border border-pink-400/40 text-pink-300 font-neo-mono text-[10px] font-black uppercase">
-                  SOCIAL & DM
-                </span>
-              </div>
-
-              <span className="font-neo-mono text-[11px] font-bold text-[#A5A1CE] uppercase tracking-wider block mb-1">
-                Official Instagram Handle
-              </span>
-              <h3 className="font-neo-heading text-xl lg:text-2xl font-black text-white tracking-tight mb-1">
-                {CONTACT_CHANNELS.instagram.handle}
-              </h3>
-              <p className="font-neo-mono text-xs text-pink-300 font-bold mb-3">
-                {CONTACT_CHANNELS.instagram.displayUrl}
-              </p>
-              <p className="font-neo-grotesk text-xs text-neutral-300 mb-6 leading-relaxed">
-                Follow our community stories, sector launch events, driver leaderboards, and message us directly for fast DM support.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 pt-4 border-t border-white/10">
-              <a
-                href={CONTACT_CHANNELS.instagram.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#dc2743] to-[#bc1888] hover:opacity-90 text-white font-neo-heading text-xs font-black uppercase tracking-wider text-center border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] active:translate-y-0.5 transition-all flex items-center justify-center gap-1.5"
-              >
-                <span>Visit Instagram</span>
-                <ExternalLink size={14} />
-              </a>
-              <button
-                type="button"
-                onClick={() => handleCopy(CONTACT_CHANNELS.instagram.handle, 'insta', 'Instagram Handle')}
-                className="py-2.5 px-3 rounded-xl bg-[#1c184d] hover:bg-[#28226e] text-white font-neo-mono text-xs font-bold border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] transition-all flex items-center gap-1.5 cursor-pointer"
-                title="Copy Instagram handle"
-              >
-                {copiedField === 'insta' ? (
-                  <>
-                    <Check size={14} className="text-[#D4FF00]" />
-                    <span className="text-[#D4FF00]">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy size={14} />
-                    <span>Copy</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </section>
 
-      {/* TWO-COLUMN SECTION: INTERACTIVE CONTACT FORM & TRANSIT HEADQUARTERS */}
-      <section className="mb-14 sm:mb-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Contact Form (7 cols) */}
-        <div className="lg:col-span-7 bg-[#121033] rounded-[24px] border-[3px] border-[#08071E] p-6 sm:p-8 shadow-[7px_7px_0_#3B38F5]">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#D4FF00] border border-[#08071E]" />
-            <span className="font-neo-mono text-[11px] font-bold text-[#D4FF00] uppercase tracking-wider">
-              MESSAGE DISPATCH CONSOLE
-            </span>
-          </div>
-          <h2 className="font-neo-heading text-2xl sm:text-3xl font-black uppercase text-white tracking-tight mb-2">
-            SEND US A <span className="text-[#D4FF00]">DIRECT INQUIRY</span>
-          </h2>
-          <p className="font-neo-grotesk text-xs sm:text-sm text-[#A5A1CE] mb-6">
-            Fill in the details below and an automated priority ticket will be allocated directly to our operations fleet team.
-          </p>
+      <section className="mt-14 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Contact form */}
+        <div className="rounded-2xl border border-[#e2e2e2] p-6 sm:p-8 lg:col-span-8">
+          <h2 className="text-2xl font-bold">Send us a message</h2>
+          <p className="mt-2 text-base text-[#5e5e5e]">We'll create a support ticket and reply by email.</p>
 
           {submittedTicket ? (
-            <div className="p-6 rounded-2xl bg-[#16123F] border-2 border-[#D4FF00] text-center animate-in fade-in duration-300">
-              <div className="w-12 h-12 rounded-full bg-[#D4FF00] text-[#08071E] flex items-center justify-center mx-auto mb-3 font-black">
-                <CheckCircle2 size={26} strokeWidth={2.8} />
-              </div>
-              <h3 className="font-neo-heading text-xl font-black uppercase text-white mb-1">
-                INQUIRY TRANSMITTED!
-              </h3>
-              <p className="font-neo-mono text-xs text-[#D4FF00] font-bold mb-3">
-                Ticket Reference: {submittedTicket.id}
+            <div className="mt-6 rounded-2xl bg-[#f6f6f6] p-6 text-center" role="status">
+              <CheckCircle2 size={40} className="mx-auto text-[#05944f]" aria-hidden="true" />
+              <h3 className="mt-3 text-xl font-bold">Message sent</h3>
+              <p className="mt-1 text-sm text-[#5e5e5e]">Ticket reference: {submittedTicket.id}</p>
+              <p className="mx-auto mt-3 max-w-md text-base text-[#5e5e5e]">
+                Thanks for contacting RideEzz. We've received your request about{' '}
+                <span className="font-medium text-black">{submittedTicket.category}</span>.
               </p>
-              <p className="font-neo-grotesk text-xs text-neutral-300 max-w-md mx-auto mb-5 leading-relaxed">
-                Thank you for contacting RideEzz. Our operations dispatch center has received your request regarding{' '}
-                <span className="text-white font-bold">{submittedTicket.category}</span>. An automated confirmation has been routed to your email.
-              </p>
-              <button
-                type="button"
-                onClick={() => setSubmittedTicket(null)}
-                className="py-2 px-4 rounded-xl bg-white hover:bg-neutral-100 text-[#08071E] font-neo-heading text-xs font-black uppercase tracking-wider border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] cursor-pointer transition-all"
-              >
-                Submit Another Message
+              <button type="button" onClick={() => setSubmittedTicket(null)} className="uber-btn uber-btn-ghost mt-5">
+                Send another message
               </button>
             </div>
           ) : (
-            <form onSubmit={handleFormSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form onSubmit={handleFormSubmit} className="mt-6 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-[11px] font-neo-grotesk font-black uppercase tracking-wider text-[#A5A1CE] mb-1.5">
-                    Your Name <span className="text-[#D4FF00]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. Sparsh Koul"
-                    className="w-full px-4 py-3 rounded-xl border-2 border-[#08071E] bg-[#0c0a24] text-sm font-neo-grotesk text-white placeholder-neutral-500 focus:outline-none focus:border-[#D4FF00] shadow-[2px_2px_0_#08071E]"
-                  />
+                  <label htmlFor="help-name" className="uber-label">Name *</label>
+                  <input id="help-name" type="text" required autoComplete="name" value={formData.name} onChange={updateField('name')} className="uber-input" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-neo-grotesk font-black uppercase tracking-wider text-[#A5A1CE] mb-1.5">
-                    Email Address <span className="text-[#D4FF00]">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="sparsh@example.com"
-                    className="w-full px-4 py-3 rounded-xl border-2 border-[#08071E] bg-[#0c0a24] text-sm font-neo-grotesk text-white placeholder-neutral-500 focus:outline-none focus:border-[#D4FF00] shadow-[2px_2px_0_#08071E]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-neo-grotesk font-black uppercase tracking-wider text-[#A5A1CE] mb-1.5">
-                    Contact / Mobile No.
-                  </label>
-                  <input
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="+91 98765 00000"
-                    className="w-full px-4 py-3 rounded-xl border-2 border-[#08071E] bg-[#0c0a24] text-sm font-neo-grotesk text-white placeholder-neutral-500 focus:outline-none focus:border-[#D4FF00] shadow-[2px_2px_0_#08071E]"
-                  />
+                  <label htmlFor="help-email" className="uber-label">Email *</label>
+                  <input id="help-email" type="email" required autoComplete="email" value={formData.email} onChange={updateField('email')} className="uber-input" />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-neo-grotesk font-black uppercase tracking-wider text-[#A5A1CE] mb-1.5">
-                    Inquiry Category
-                  </label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-[#08071E] bg-[#0c0a24] text-sm font-neo-grotesk text-white focus:outline-none focus:border-[#D4FF00] shadow-[2px_2px_0_#08071E]"
-                  >
-                    <option value="Ride Assistance / Fare Dispute">Ride Assistance / Fare Dispute</option>
-                    <option value="Billing, Refunds & Tax Receipts">Billing, Refunds & Tax Receipts</option>
-                    <option value="Lost Property Retrieval">Lost Property Retrieval</option>
-                    <option value="Driver / Captain Onboarding">Driver / Captain Onboarding</option>
-                    <option value="Corporate Fleet & Business Accounts">Corporate Fleet & Business Accounts</option>
-                    <option value="General Safety & Telematics Feedback">General Safety & Feedback</option>
+                  <label htmlFor="help-phone" className="uber-label">Phone (optional)</label>
+                  <input id="help-phone" type="tel" autoComplete="tel" value={formData.phone} onChange={updateField('phone')} className="uber-input" />
+                </div>
+                <div>
+                  <label htmlFor="help-category" className="uber-label">Topic</label>
+                  <select id="help-category" value={formData.category} onChange={updateField('category')} className="uber-input">
+                    {INQUIRY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
               </div>
-
               <div>
-                <label className="block text-[11px] font-neo-grotesk font-black uppercase tracking-wider text-[#A5A1CE] mb-1.5">
-                  Detailed Message <span className="text-[#D4FF00]">*</span>
-                </label>
+                <label htmlFor="help-message" className="uber-label">Message *</label>
                 <textarea
+                  id="help-message"
                   required
                   rows={4}
                   value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  placeholder="Describe your trip ID, pickup location, or question in detail..."
-                  className="w-full px-4 py-3 rounded-xl border-2 border-[#08071E] bg-[#0c0a24] text-sm font-neo-grotesk text-white placeholder-neutral-500 focus:outline-none focus:border-[#D4FF00] shadow-[2px_2px_0_#08071E] resize-none"
+                  onChange={updateField('message')}
+                  placeholder="Include your trip ID if this is about a ride"
+                  className="uber-input resize-none"
                 />
               </div>
-
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-                <span className="font-neo-mono text-[10px] text-neutral-400">
-                  🔒 Encrypted submission · Direct to 24/7 telematics desk
-                </span>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#D4FF00] hover:bg-[#c6ec22] text-[#08071E] font-neo-heading text-xs font-black uppercase tracking-wider border-2 border-[#08071E] shadow-[3px_3px_0_#08071E] active:translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-[#08071E] border-t-transparent rounded-full animate-spin" />
-                      <span>Transmitting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send size={14} strokeWidth={2.5} />
-                      <span>Transmit Ticket</span>
-                    </>
-                  )}
-                </button>
-              </div>
+              <button type="submit" disabled={isSubmitting} className="uber-btn uber-btn-primary w-full sm:w-auto">
+                {isSubmitting ? 'Sending…' : 'Send message'}
+              </button>
             </form>
           )}
         </div>
 
-        {/* Transit Hub & Operational Headquarters (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Operations Center Card */}
-          <div className="bg-[#121033] rounded-[24px] border-[3px] border-[#08071E] p-6 sm:p-7 shadow-[6px_6px_0_#08071E]">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#3B38F5] border border-[#08071E]" />
-              <span className="font-neo-mono text-[11px] font-bold text-[#A5A1CE] uppercase tracking-wider">
-                PHYSICAL OPERATIONS
-              </span>
-            </div>
-
-            <h3 className="font-neo-heading text-xl font-black uppercase text-white mb-2">
-              TRANSIT COMMAND TOWER
-            </h3>
-
-            <div className="space-y-4 mb-6">
-              <div className="flex items-start gap-3">
-                <MapPin size={18} className="text-[#D4FF00] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-neo-grotesk text-xs sm:text-sm text-white font-bold">
-                    {CONTACT_CHANNELS.location.address}
-                  </div>
-                  <div className="font-neo-mono text-[10px] text-[#A5A1CE] mt-0.5">
-                    {CONTACT_CHANNELS.location.landmark}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Clock size={18} className="text-[#D4FF00] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-neo-grotesk text-xs sm:text-sm text-white font-bold">
-                    24 Hours / 7 Days A Week
-                  </div>
-                  <div className="font-neo-mono text-[10px] text-[#A5A1CE] mt-0.5">
-                    Continuous telematics monitoring & walk-in partner desk
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Simulated Live Status */}
-            <div className="p-3.5 rounded-xl bg-[#0c0a24] border border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-neo-mono text-[11px] font-bold text-white uppercase">
-                  Dispatch Mesh: Online
-                </span>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-[#D4FF00] text-[#08071E] font-neo-mono text-[10px] font-black uppercase">
-                100% UP
-              </span>
-            </div>
-          </div>
-
-          {/* Emergency Safety Notice */}
-          <div className="bg-[#241315] rounded-[24px] border-[3px] border-[#ef4444] p-6 shadow-[6px_6px_0_#08071E]">
-            <div className="flex items-center gap-2.5 mb-2">
-              <Shield size={20} className="text-[#ef4444]" />
-              <h4 className="font-neo-heading text-base font-black uppercase text-white tracking-tight">
-                ACTIVE TRIP EMERGENCY?
-              </h4>
-            </div>
-            <p className="font-neo-grotesk text-xs text-neutral-300 leading-relaxed mb-4">
-              If you feel unsafe or have an active transit medical emergency during a ride, immediately tap the red SOS icon in your active trip console or dial emergency police services.
-            </p>
-            <div className="flex items-center gap-3">
-              <a
-                href="tel:112"
-                className="py-2 px-3.5 rounded-xl bg-[#ef4444] hover:bg-[#dc2626] text-white font-neo-heading text-xs font-black uppercase tracking-wider border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] flex items-center gap-1.5"
-              >
-                <Phone size={13} strokeWidth={2.5} />
-                <span>Dial 112 (Police)</span>
-              </a>
-              <a
-                href={`tel:${CONTACT_CHANNELS.phone.tel}`}
-                className="py-2 px-3.5 rounded-xl bg-white hover:bg-neutral-100 text-[#08071E] font-neo-heading text-xs font-black uppercase tracking-wider border-2 border-[#08071E] shadow-[2px_2px_0_#08071E] flex items-center gap-1.5"
-              >
-                <span>Call SOS Desk</span>
-              </a>
-            </div>
+        {/* Emergency */}
+        <div className="rounded-2xl bg-[#f6f6f6] p-6 lg:col-span-4">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#efefef]">
+            <Shield size={20} aria-hidden="true" />
+          </span>
+          <h2 className="mt-4 text-xl font-bold">Emergency during a trip?</h2>
+          <p className="mt-2 text-base text-[#5e5e5e]">
+            If you feel unsafe, use the SOS button in your active ride or call emergency services.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <a href="tel:112" className="uber-btn uber-btn-danger uber-btn-sm">
+              <Phone size={14} aria-hidden="true" />
+              Dial 112
+            </a>
+            <a href="tel:+9118002022026" className="uber-btn uber-btn-ghost uber-btn-sm">Call safety line</a>
           </div>
         </div>
       </section>
 
-      {/* FREQUENTLY ASKED QUESTIONS SECTION */}
-      <section className="pt-8 border-t-2 border-white/10">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16123F] border border-[#3B38F5]/40 text-[#D4FF00] font-neo-mono text-[11px] font-bold uppercase tracking-wider mb-3 shadow-[2px_2px_0_#08071E]">
-            <HelpCircle size={12} className="text-[#D4FF00]" />
-            <span>INSTANT ANSWERS</span>
-          </div>
-          <h2 className="font-neo-heading text-2xl sm:text-4xl font-black uppercase text-white tracking-tight mb-2">
-            FREQUENTLY ASKED <span className="text-[#D4FF00]">QUESTIONS</span>
-          </h2>
-          <p className="font-neo-grotesk text-xs sm:text-sm text-[#A5A1CE]">
-            Browse our knowledge base for fast answers to common questions regarding booking, pricing, and driver mechanics.
-          </p>
+      {/* FAQ */}
+      <section className="mt-14 border-t border-[#e2e2e2] pt-10" aria-labelledby="faq-heading">
+        <h2 id="faq-heading" className="text-2xl font-bold">Frequently asked questions</h2>
 
-          {/* Search Bar */}
-          <div className="mt-6 relative max-w-lg mx-auto">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search fares, cancellations, OTP verification, or driver rules..."
-              className="w-full pl-11 pr-4 py-3.5 rounded-2xl border-2 border-[#08071E] bg-[#121033] text-sm font-neo-grotesk font-semibold text-white placeholder-neutral-500 shadow-[3px_3px_0_#08071E] focus:outline-none focus:border-[#D4FF00]"
-            />
-          </div>
-
-          {/* Category Filter Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-5">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-lg text-xs font-neo-mono font-bold uppercase transition-all border cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-[#D4FF00] text-[#08071E] border-[#08071E] shadow-[2px_2px_0_#08071E]'
-                    : 'bg-[#121033] text-[#A5A1CE] border-white/10 hover:text-white hover:border-white/20'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+        <div className="relative mt-5 max-w-xl">
+          <label htmlFor="faq-search" className="sr-only">Search questions</label>
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#757575]" aria-hidden="true" />
+          <input
+            id="faq-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search fares, cancellations, OTP…"
+            className="uber-input pl-11"
+          />
         </div>
 
-        {/* FAQ Accordion */}
-        <div className="space-y-3.5 max-w-3xl mx-auto">
-          {filteredFaqs.length > 0 ? (
-            filteredFaqs.map((faq, i) => {
-              const isOpen = openIndex === i;
+        <div className="mt-4 flex flex-wrap gap-2">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              aria-pressed={selectedCategory === cat}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                selectedCategory === cat ? 'bg-black text-white' : 'bg-[#efefef] hover:bg-[#e2e2e2]'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {filteredFaqs.length > 0 ? (
+          <ul className="mt-6 max-w-3xl divide-y divide-[#e2e2e2] border-y border-[#e2e2e2]">
+            {filteredFaqs.map((faq, i) => {
+              const isOpen = openQuestion === faq.question;
+              const panelId = `faq-panel-${i}`;
               return (
-                <div
-                  key={i}
-                  className={`rounded-2xl border-2 transition-all overflow-hidden ${
-                    isOpen
-                      ? 'bg-white text-[#08071E] border-[#08071E] shadow-[5px_5px_0_#3B38F5]'
-                      : 'bg-[#121033] text-white border-white/10 hover:border-white/20'
-                  }`}
-                >
+                <li key={faq.question}>
                   <button
                     type="button"
-                    onClick={() => setOpenIndex(isOpen ? -1 : i)}
-                    className="w-full p-5 text-left flex items-center justify-between gap-4 cursor-pointer select-none"
+                    onClick={() => setOpenQuestion(isOpen ? null : faq.question)}
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    className="flex w-full items-center justify-between gap-4 py-5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-black"
                   >
-                    <div>
-                      <span
-                        className={`font-neo-mono text-[9.5px] font-black uppercase px-2 py-0.5 rounded border ${
-                          isOpen
-                            ? 'bg-[#edf0ff] text-[#3B38F5] border-[#3B38F5]/30'
-                            : 'bg-white/10 text-[#D4FF00] border-transparent'
-                        }`}
-                      >
-                        {faq.category}
-                      </span>
-                      <h3
-                        className={`font-neo-heading text-base sm:text-lg font-black uppercase tracking-tight mt-2 ${
-                          isOpen ? 'text-[#08071E]' : 'text-white'
-                        }`}
-                      >
-                        {faq.question}
-                      </h3>
-                    </div>
-
-                    <div
-                      className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${
-                        isOpen
-                          ? 'bg-[#D4FF00] border-[#08071E] text-[#08071E]'
-                          : 'bg-white/5 border-white/20 text-white'
-                      }`}
-                    >
-                      {isOpen ? <ChevronUp size={16} strokeWidth={3} /> : <ChevronDown size={16} strokeWidth={3} />}
-                    </div>
+                    <span>
+                      <span className="block text-sm text-[#757575]">{faq.category}</span>
+                      <span className="mt-1 block text-lg font-medium">{faq.question}</span>
+                    </span>
+                    <ChevronDown
+                      size={20}
+                      className={`shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
                   </button>
-
                   {isOpen && (
-                    <div className="px-5 pb-5 pt-1 border-t border-black/10">
-                      <p className="font-neo-grotesk text-sm sm:text-[14.5px] leading-relaxed text-neutral-700 font-medium">
-                        {faq.answer}
-                      </p>
-                    </div>
+                    <p id={panelId} className="pb-5 text-base leading-relaxed text-[#5e5e5e]">
+                      {faq.answer}
+                    </p>
                   )}
-                </div>
+                </li>
               );
-            })
-          ) : (
-            <div className="p-8 text-center rounded-2xl bg-[#121033] border border-white/10 text-neutral-400 font-neo-mono text-xs uppercase">
-              No matching questions found in this category
-            </div>
-          )}
-        </div>
+            })}
+          </ul>
+        ) : (
+          <p className="mt-6 max-w-3xl rounded-2xl bg-[#f6f6f6] p-6 text-center text-base text-[#5e5e5e]">
+            No questions match your search.
+          </p>
+        )}
       </section>
     </div>
   );

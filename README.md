@@ -1,4 +1,6 @@
-# RideFlow — Backend
+# RideFlow / Uber-style Ride Hailing Demo
+
+This repository contains a **Uber-style ride-hailing frontend** (`frontend/`) and an optional Express/Supabase backend (`backend/`). The frontend reuses the original RideFlow architecture — React, Vite, React Router, Zustand, Leaflet, Recharts — with a complete black/white/green Uber-inspired redesign for both rider and driver flows. See `frontend/README.md` for routes, features, and local setup.
 
 ## Background
 

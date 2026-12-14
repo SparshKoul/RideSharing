@@ -1,16 +1,37 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Zap, Activity, UserCheck, Cloud, CloudOff, LogIn, UserPlus } from 'lucide-react';
+import { NavLink, Link, useLocation } from 'react-router-dom';
 import { useRide } from '../hooks/useRide';
 import { useAuth } from '../hooks/useAuth';
 import ProfileDropdown from './ProfileDropdown';
 import AuthModal from './AuthModal';
 
+const linkClass = ({ isActive }) =>
+  `rounded-full px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'bg-white text-black' : 'hover:bg-white/15'}`;
+
 export default function Navbar() {
-  const { activeRide, isConnected } = useRide();
-  const { isAuthenticated, rider, role } = useAuth();
+  const { activeRide } = useRide();
+  const { isAuthenticated, role } = useAuth();
+  const location = useLocation();
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login');
+
+  const isDriver = role === 'driver' || location.pathname.startsWith('/driver');
+  // Logo and "Home" always lead back to the public landing page.
+  const consoleLinks = !isAuthenticated
+    ? []
+    : isDriver
+      ? [
+          { to: '/driver', label: 'Overview', end: true },
+          { to: '/driver/requests', label: 'Requests' },
+          { to: '/driver/active', label: 'Active trip' },
+          { to: '/driver/earnings', label: 'Earnings' },
+        ]
+      : [
+          { to: '/rider/dashboard', label: 'Dashboard' },
+          { to: '/rider/book', label: 'Ride' },
+          { to: '/rider/trips', label: 'Trips' },
+        ];
+  const links = [{ to: '/', label: 'Home', end: true }, ...consoleLinks];
 
   const openAuth = (mode) => {
     setAuthMode(mode);
@@ -18,115 +39,47 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#0c1033]/95 backdrop-blur-md border-b-2 border-white/10 shadow-[0_4px_20px_rgba(10,14,46,0.6)] px-4 sm:px-6 lg:px-8 py-3">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-        {/* Brand Logo */}
-        <div className="flex items-center gap-3">
-          <Link to={role === 'driver' ? '/driver' : '/rider/dashboard'} className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#D4FF00] border-2 border-[#08071E] shadow-[2px_2px_0_#3B38F5] flex items-center justify-center text-[#08071E] font-black group-hover:scale-105 transition-transform">
-              <Zap size={20} fill="#08071E" />
-            </div>
-            <div>
-              <div className="font-neo-heading text-lg sm:text-xl font-black uppercase tracking-tight text-white leading-none">
-                RIDE<span className="text-[#d8fc38]">EZZ</span>
-              </div>
-              <div className="font-neo-mono text-[9px] font-bold text-[#A5A1CE] uppercase tracking-widest leading-none mt-0.5">
-                CUSTOMER CONSOLE
-              </div>
-            </div>
+    <header className="sticky top-0 z-50 w-full bg-black text-white">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-6">
+          <Link to="/" className="text-2xl font-bold tracking-tight" aria-label="RideEzz home">
+            RideEzz
           </Link>
-
-          {/* Active Ride indicator chip if in progress */}
-          {activeRide && (
-            <Link
-              to={`/rider/ride/${activeRide.id}`}
-              className="hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3B38F5]/20 border border-[#3B38F5] text-white font-neo-mono text-[11px] font-bold uppercase tracking-wider animate-pulse"
-            >
-              <Activity size={12} className="text-[#D4FF00]" />
-              <span>Live Trip: {activeRide.id}</span>
-            </Link>
-          )}
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Quick navigation">
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className={linkClass}>
+                {link.label}
+              </NavLink>
+            ))}
+            <NavLink to="/help" className={linkClass}>Help</NavLink>
+          </nav>
         </div>
 
-        {/* Center Desktop Navlinks */}
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Quick Navigation">
-          <Link
-            to="/"
-            className="px-3 py-1.5 rounded-lg text-xs font-neo-mono font-bold uppercase tracking-wider text-[#A5A1CE] hover:text-white hover:bg-white/5 transition-colors"
-          >
-            Home
-          </Link>
-          <Link
-            to="/rider/book"
-            className="px-3 py-1.5 rounded-lg text-xs font-neo-mono font-bold uppercase tracking-wider text-[#A5A1CE] hover:text-[#d8fc38] hover:bg-white/5 transition-colors"
-          >
-            Book Ride
-          </Link>
-          <Link
-            to="/rider/trips"
-            className="px-3 py-1.5 rounded-lg text-xs font-neo-mono font-bold uppercase tracking-wider text-[#A5A1CE] hover:text-white hover:bg-white/5 transition-colors"
-          >
-            Trips
-          </Link>
-          <Link
-            to="/driver"
-            className="px-3 py-1.5 rounded-lg text-xs font-neo-mono font-bold uppercase tracking-wider text-[#D4FF00] hover:bg-white/5 transition-colors"
-          >
-            Driver View
-          </Link>
-          <Link
-            to="/help"
-            className="px-3 py-1.5 rounded-lg text-xs font-neo-mono font-bold uppercase tracking-wider text-[#A5A1CE] hover:text-[#d8fc38] hover:bg-white/5 transition-colors"
-          >
-            Support & Contact
-          </Link>
-        </nav>
-
-        {/* Right side controls */}
-        <div className="flex items-center gap-2.5 sm:gap-3.5">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {activeRide && isAuthenticated && !isDriver && (
+            <Link
+              to={`/rider/ride/${activeRide.id}`}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-black hover:bg-[#e2e2e2]"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#05944f] uber-pulse-soft" aria-hidden="true" />
+              Live trip
+            </Link>
+          )}
           {isAuthenticated ? (
-            <>
-              {/* Auth / connection badge */}
-              <div
-                title={rider?.email}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border bg-[#121033] border-white/15 text-[#D4FF00] font-neo-mono text-[11px] font-bold uppercase"
-              >
-                <UserCheck size={13} />
-                <span>Signed In • Live</span>
-                {isConnected && <Cloud size={12} className="opacity-60" />}
-              </div>
-
-              {/* Profile Dropdown */}
-              <ProfileDropdown />
-            </>
+            <ProfileDropdown />
           ) : (
             <>
-              <button
-                type="button"
-                onClick={() => openAuth('login')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white font-neo-mono text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
-              >
-                <LogIn size={14} className="text-[#D4FF00]" />
-                <span>Sign In</span>
+              <button type="button" onClick={() => openAuth('login')} className="rounded-full px-3 py-2 text-sm font-medium hover:bg-white/15">
+                Log in
               </button>
-              <button
-                type="button"
-                onClick={() => openAuth('register')}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-[#08071E] bg-[#D4FF00] hover:bg-[#c2ec00] text-[#08071E] font-neo-mono text-[11px] font-black uppercase tracking-wider shadow-[2px_2px_0_#3B38F5] transition-all cursor-pointer"
-              >
-                <UserPlus size={14} />
-                <span className="hidden sm:inline">Sign Up</span>
+              <button type="button" onClick={() => openAuth('register')} className="rounded-full bg-white px-4 py-2 text-sm font-medium text-black hover:bg-[#e2e2e2]">
+                Sign up
               </button>
             </>
           )}
         </div>
       </div>
-
-      <AuthModal
-        isOpen={authOpen}
-        onClose={() => setAuthOpen(false)}
-        initialMode={authMode}
-      />
+      {!isAuthenticated && <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} initialMode={authMode} />}
     </header>
   );
 }

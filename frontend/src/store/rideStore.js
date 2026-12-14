@@ -158,7 +158,21 @@ export const useRideStore = create((set, get) => ({
   loadState: async () => {
     try {
       const state = await api.getState();
-      if (state?.draft) set({ bookingDraft: state.draft });
+      if (state?.draft) {
+        // Saved drafts carry stale copies (old names/rates); re-resolve them by id from current data
+        const byId = (list, item) => (item?.id && list.find((x) => x.id === item.id)) || item;
+        const draft = {
+          ...state.draft,
+          pickup: byId(MOCK_LOCATIONS, state.draft.pickup),
+          destination: byId(MOCK_LOCATIONS, state.draft.destination),
+          category: byId(RIDE_CATEGORIES, state.draft.category),
+        };
+        const metrics = getRouteMetrics(draft.pickup?.id, draft.destination?.id);
+        draft.distanceKm = metrics.distanceKm;
+        draft.durationMins = metrics.durationMins;
+        if (draft.category) draft.estimatedFare = calculateFare(draft.category, metrics.distanceKm, metrics.durationMins);
+        set({ bookingDraft: draft });
+      }
       set({ isConnected: true });
       return state;
     } catch (err) {
@@ -251,136 +265,95 @@ export const useRideStore = create((set, get) => ({
       return { rides: updatedRides, activeRideId: newRide.id };
     });
 
-    get().addToast(`Ride request ${newRide.id} created! Matching with nearby drivers...`, 'success');
-
-    setTimeout(() => {
-      const current = get().rides.find((r) => r.id === newRide.id);
-      if (current && current.status === 'searching') {
-        get().autoAssignDriver(newRide.id);
-      }
-    }, 2500);
-
+    get().addToast('Ride requested. Finding a driver near you…', 'success');
     return newRide;
   },
 
-  // System auto-assigns driver for customer
-  autoAssignDriver: (rideId, driver = DEFAULT_DEMO_DRIVER) => {
-    let assigned = false;
-    set((s) => {
-      const updatedRides = s.rides.map((ride) => {
-        if (ride.id === rideId && ride.status === 'searching') {
-          assigned = true;
-          return {
-            ...ride,
-            status: 'driver_assigned',
-            assignedDriver: driver,
-          };
-        }
-        return ride;
-      });
-      return { rides: updatedRides };
+  /** Put a ride returned by the API into the list (replace by id, or prepend). */
+  upsertRide: (ride) => {
+    if (!ride?.id) return;
+    set((state) => {
+      const exists = state.rides.some((r) => r.id === ride.id);
+      const keep = (old) => (old?.ratingFeedback && !ride.ratingFeedback ? { ratingFeedback: old.ratingFeedback } : {});
+      return {
+        rides: exists
+          ? state.rides.map((r) => (r.id === ride.id ? { ...ride, ...keep(r) } : r))
+          : [ride, ...state.rides],
+      };
     });
+  },
 
-    if (assigned) {
-      api.updateRideStatus(rideId, 'driver_assigned', {
-        driverId: api.toApiId(driver.id, 'drivers'),
-      }).catch(() => set({ isConnected: false }));
-      get().addToast(`Driver ${driver.name} accepted your ride! Heading towards pickup.`, 'success');
+  /**
+   * Run a server-side ride change; the server enforces who may do what.
+   * Returns the updated ride, or null after showing the server's reason.
+   */
+  runRideAction: async (call, successMessage) => {
+    try {
+      const ride = await call();
+      set({ isConnected: true });
+      if (ride?.id) get().upsertRide(ride);
+      if (successMessage) get().addToast(successMessage, 'success');
+      return ride || true;
+    } catch (err) {
+      if (!err.status) set({ isConnected: false });
+      get().addToast(err.message || 'Something went wrong. Try again.', 'error');
+      get().loadRides({ silent: true });
+      return null;
     }
   },
 
-  // Advance ride to next simulation stage directly for customer
-  advanceRideSimulation: (rideId) => {
-    const targetRide = get().rides.find((r) => r.id === rideId);
-    if (!targetRide) return;
+  // Demo for riders without a second device: the rider's own ride is moved forward by the
+  // server in "simulate" mode (a seeded driver is attached when one is needed).
+  advanceRideSimulation: async (rideId) => {
+    const ride = get().rides.find((r) => r.id === rideId);
+    if (!ride) return null;
+    const next = {
+      searching: ['driver_assigned', { driverId: api.toApiId(DEFAULT_DEMO_DRIVER.id, 'drivers') }],
+      driver_assigned: ['driver_arriving'],
+      driver_arriving: ['in_progress'],
+      in_progress: ['completed'],
+    }[ride.status];
+    if (!next) return null;
+    const [status, extra = {}] = next;
+    return get().runRideAction(() => api.updateRideStatus(rideId, status, { ...extra, simulate: true }));
+  },
 
-    const persist = (status, extra = {}) =>
-      api.updateRideStatus(rideId, status, extra).catch(() => set({ isConnected: false }));
+  // Kept for older callers
+  autoAssignDriver: (rideId) => get().advanceRideSimulation(rideId),
 
-    if (targetRide.status === 'searching') {
-      get().autoAssignDriver(rideId);
-    } else if (targetRide.status === 'driver_assigned') {
-      set((state) => {
-        const updated = state.rides.map((r) =>
-          r.id === rideId ? { ...r, status: 'driver_arriving' } : r
-        );
-        return { rides: updated };
-      });
-      persist('driver_arriving');
-      get().addToast("Driver has arrived at your pickup spot!", "info");
-    } else if (targetRide.status === 'driver_arriving') {
-      set((state) => {
-        const updated = state.rides.map((r) =>
-          r.id === rideId ? { ...r, status: 'in_progress' } : r
-        );
-        return { rides: updated };
-      });
-      persist('in_progress');
-      get().addToast("Trip started! En route to destination.", "success");
-    } else if (targetRide.status === 'in_progress') {
-      const finalFare = targetRide.estimatedFare;
-      set((state) => {
-        const updated = state.rides.map((r) =>
-          r.id === rideId
-            ? { ...r, status: 'completed', finalFare, completedAt: new Date().toISOString() }
-            : r
-        );
-        return { rides: updated, activeRideId: null };
-      });
-      persist('completed', { finalFare });
-      get().addToast("You have reached your destination! Trip completed.", "success");
+  // Driver takes an open request; the first driver to accept wins.
+  driverAcceptRide: async (rideId) =>
+    get().runRideAction(() => api.acceptRide(rideId), 'Ride accepted. Head to the pickup.'),
+
+  driverRejectRide: (rideId) => set((state) => ({ rejectedRideIds: [...state.rejectedRideIds, rideId] })),
+
+  driverMarkArriving: async (rideId) =>
+    get().runRideAction(() => api.updateRideStatus(rideId, 'driver_arriving'), 'Rider notified that you have arrived.'),
+
+  driverStartTrip: async (rideId, otp) =>
+    get().runRideAction(() => api.updateRideStatus(rideId, 'in_progress', { otp }), 'Trip started.'),
+
+  driverCompleteTrip: async (rideId) =>
+    get().runRideAction(() => api.updateRideStatus(rideId, 'completed'), 'Trip completed. Earnings added.'),
+
+  // Rider (or assigned driver) cancels the ride
+  cancelRide: async (rideId, reason = 'Changed my mind') => {
+    const ride = await get().runRideAction(() => api.updateRideStatus(rideId, 'cancelled'), 'Ride cancelled.');
+    if (ride) {
+      set((state) => ({
+        rides: state.rides.map((r) => (r.id === rideId ? { ...r, cancellationReason: reason } : r)),
+        activeRideId: state.activeRideId === rideId ? null : state.activeRideId,
+      }));
     }
-  },
-
-  // Driver accepts request (kept for internal compatibility)
-  driverAcceptRide: (rideId, driver = DEFAULT_DEMO_DRIVER) => {
-    get().autoAssignDriver(rideId, driver);
-    return true;
-  },
-
-  driverRejectRide: () => {},
-  driverMarkArriving: (rideId) => {
-    set((state) => {
-      const updatedRides = state.rides.map((r) =>
-        r.id === rideId ? { ...r, status: 'driver_arriving' } : r
-      );
-      return { rides: updatedRides };
-    });
-  },
-  driverStartTrip: (rideId) => {
-    set((state) => {
-      const updatedRides = state.rides.map((r) =>
-        r.id === rideId ? { ...r, status: 'in_progress' } : r
-      );
-      return { rides: updatedRides };
-    });
-  },
-  driverCompleteTrip: (rideId) => {
-    get().advanceRideSimulation(rideId);
-  },
-
-  // Rider cancels the ride
-  cancelRide: (rideId, reason = 'Changed my mind') => {
-    set((state) => {
-      const updatedRides = state.rides.map((r) =>
-        r.id === rideId ? { ...r, status: 'cancelled', cancellationReason: reason } : r
-      );
-      return { rides: updatedRides, activeRideId: null };
-    });
-    api.updateRideStatus(rideId, 'cancelled').catch(() => set({ isConnected: false }));
-    get().addToast("Ride has been cancelled.", "info");
+    return ride;
   },
 
   // Submit feedback/rating for completed ride
-  submitRideRating: (rideId, rating, comment = '') => {
-    set((state) => {
-      const updatedRides = state.rides.map((r) =>
-        r.id === rideId ? { ...r, rating, ratingFeedback: comment } : r
-      );
-      return { rides: updatedRides };
-    });
-    api.submitRating(rideId, rating, comment).catch(() => set({ isConnected: false }));
-    get().addToast("Thank you for your rating!", "success");
+  submitRideRating: async (rideId, rating, comment = '') => {
+    set((state) => ({
+      rides: state.rides.map((r) => (r.id === rideId ? { ...r, rating, ratingFeedback: comment } : r)),
+    }));
+    return get().runRideAction(() => api.submitRating(rideId, rating, comment).then(() => null), 'Thanks for your rating!');
   },
 
   // Quick sample request

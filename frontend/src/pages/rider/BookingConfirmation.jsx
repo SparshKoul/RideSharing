@@ -1,148 +1,133 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import {
-  Navigation,
-  MapPin,
-  Car,
-  Clock,
-  Check,
-  ArrowRight,
-  ArrowLeft,
-  Sparkles,
-  Info,
-} from 'lucide-react';
+import { ArrowLeft, Users, Route, Wallet } from 'lucide-react';
 import { useRide } from '../../hooks/useRide';
-import { useAuth } from '../../hooks/useAuth';
 import { formatCurrency, formatDistance, formatDuration } from '../../utils/formatters';
 
 export default function BookingConfirmation() {
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
   const { bookingDraft, createRideRequest } = useRide();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
+  const { pickup, destination, category } = bookingDraft;
+  // Guards a direct visit to /rider/confirm with an incomplete draft
+  const draftReady = pickup && destination && category && pickup.id !== destination.id;
 
   const handleConfirm = async () => {
     setIsSubmitting(true);
+    setSubmitError('');
     try {
       const createdRide = await createRideRequest({ ...bookingDraft });
       navigate(`/rider/ride/${createdRide.id}`);
     } catch (err) {
       console.error('Booking failed', err);
+      setSubmitError('We could not request your ride. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const details = [
+    { icon: Users, label: 'Ride', value: category?.name, meta: category?.capacity ? `Up to ${category.capacity} seats` : null },
+    { icon: Route, label: 'Trip', value: formatDistance(bookingDraft.distanceKm), meta: `About ${formatDuration(bookingDraft.durationMins)}` },
+    { icon: Wallet, label: 'Payment', value: bookingDraft.paymentMethod || 'UPI', meta: 'Charged after the trip' },
+  ];
+
   return (
-    <div className="py-6 sm:py-10 max-w-3xl mx-auto space-y-8">
-      {/* Step Header */}
+    <div className="mx-auto max-w-2xl space-y-8">
       <div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16123F] border border-[#3B38F5]/40 text-[#D4FF00] font-neo-mono text-[10.5px] font-bold uppercase tracking-wider mb-2">
-          <Sparkles size={12} className="text-[#D4FF00]" />
-          <span>STEP 2 OF 2 • REVIEW & CONFIRM DISPATCH</span>
-        </div>
-        <h1 className="font-neo-heading text-2xl sm:text-4xl font-black uppercase text-white tracking-tight">
-          CONFIRM YOUR BOOKING
-        </h1>
-        <p className="font-neo-grotesk text-xs sm:text-sm text-[#A5A1CE]">
-          Review route specifications and request a driver.
-        </p>
+        <Link
+          to="/rider/book"
+          className="inline-flex items-center gap-2 rounded-full px-1 py-1 text-sm font-medium text-[#5e5e5e] hover:text-black focus-visible:outline-2 focus-visible:outline-black"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to options
+        </Link>
+        <h1 className="mt-3 text-3xl font-bold sm:text-4xl">Review your ride</h1>
+        <p className="mt-2 text-base text-[#5e5e5e]">Check the details, then request a driver.</p>
       </div>
 
-      <div className="bg-white text-[#08071E] rounded-3xl border-3 border-[#08071E] p-6 sm:p-9 shadow-[8px_8px_0_#08071E] space-y-6">
-        {/* Route Card Section */}
-        <div className="p-5 rounded-2xl bg-[#F5F6FF] border-2 border-[#08071E] space-y-4">
-          <div className="flex items-center justify-between border-b border-neutral-300 pb-3">
-            <span className="font-neo-mono text-[11px] font-black uppercase tracking-wider text-neutral-500">
-              Selected Journey
-            </span>
-            <Link
-              to="/rider/book"
-              className="font-neo-mono text-xs font-bold text-[#3B38F5] hover:underline uppercase"
+      {!draftReady ? (
+        <div className="rounded-2xl bg-[#f6f6f6] p-6">
+          <h2 className="text-xl font-bold">Your trip isn't complete</h2>
+          <p className="mt-2 text-base text-[#5e5e5e]">Choose a pickup, a different dropoff and a ride option first.</p>
+          <Link to="/rider/book" className="uber-btn uber-btn-primary mt-5">Choose a ride</Link>
+        </div>
+      ) : (
+        <>
+          {/* Route */}
+          <section className="rounded-2xl border border-[#e2e2e2] p-5 sm:p-6" aria-labelledby="route-title">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="route-title" className="text-xl font-bold">Route</h2>
+              <Link to="/rider/book" className="uber-btn uber-btn-ghost uber-btn-sm">Edit</Link>
+            </div>
+
+            <ol className="relative mt-5 space-y-5">
+              <span className="absolute bottom-[22px] left-[5px] top-[10px] w-px bg-black" aria-hidden="true" />
+              <li className="relative flex gap-4">
+                <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-black ring-4 ring-white" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-sm text-[#757575]">Pickup</div>
+                  <div className="text-base font-bold">{pickup.name}</div>
+                  <div className="text-sm text-[#5e5e5e]">{pickup.address}</div>
+                </div>
+              </li>
+              <li className="relative flex gap-4">
+                <span className="mt-1.5 h-2.5 w-2.5 shrink-0 bg-black ring-4 ring-white" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-sm text-[#757575]">Dropoff</div>
+                  <div className="text-base font-bold">{destination.name}</div>
+                  <div className="text-sm text-[#5e5e5e]">{destination.address}</div>
+                </div>
+              </li>
+            </ol>
+          </section>
+
+          {/* Details */}
+          <section className="rounded-2xl bg-[#f6f6f6] px-5 sm:px-6" aria-label="Trip details">
+            {details.map(({ icon: Icon, label, value, meta }) => (
+              <div key={label} className="flex items-center gap-4 border-b border-[#e2e2e2] py-4 last:border-b-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#efefef]" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm text-[#5e5e5e]">{label}</div>
+                  <div className="text-base font-bold">{value}</div>
+                </div>
+                {meta && <div className="text-right text-sm text-[#5e5e5e]">{meta}</div>}
+              </div>
+            ))}
+          </section>
+
+          {/* Fare + action */}
+          <section className="space-y-4">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <div className="text-base font-bold">Estimated fare</div>
+                <div className="text-sm text-[#5e5e5e]">Taxes and fees included</div>
+              </div>
+              <div className="text-3xl font-bold">{formatCurrency(bookingDraft.estimatedFare)}</div>
+            </div>
+
+            {submitError && (
+              <p className="rounded-lg bg-[#fdecec] px-4 py-3 text-sm font-medium text-[#b3261e]" role="alert">
+                {submitError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+              onClick={handleConfirm}
+              className="uber-btn uber-btn-primary uber-btn-block"
             >
-              Edit Route →
-            </Link>
-          </div>
-
-          <div className="space-y-4 relative pl-6 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-neutral-300">
-            {/* Pickup */}
-            <div className="relative">
-              <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-[#3B38F5] border-2 border-[#08071E]" />
-              <div className="font-neo-heading text-sm font-black uppercase text-[#08071E]">
-                {bookingDraft.pickup?.name}
-              </div>
-              <div className="font-neo-grotesk text-xs text-neutral-500">
-                {bookingDraft.pickup?.address}
-              </div>
-            </div>
-
-            {/* Destination */}
-            <div className="relative">
-              <div className="absolute -left-6 top-1 w-3 h-3 rounded-full bg-[#D4FF00] border-2 border-[#08071E]" />
-              <div className="font-neo-heading text-sm font-black uppercase text-[#08071E]">
-                {bookingDraft.destination?.name}
-              </div>
-              <div className="font-neo-grotesk text-xs text-neutral-500">
-                {bookingDraft.destination?.address}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Selected Vehicle Overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-4 rounded-xl bg-[#F5F6FF] border border-neutral-200">
-            <span className="font-neo-mono text-[10px] text-neutral-500 uppercase block font-bold">Category</span>
-            <span className="font-neo-heading text-base font-black text-[#08071E] uppercase">
-              {bookingDraft.category?.name}
-            </span>
-            <span className="text-[11px] font-neo-grotesk text-neutral-500 block">
-              Up to {bookingDraft.category?.capacity} passengers
-            </span>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#F5F6FF] border border-neutral-200">
-            <span className="font-neo-mono text-[10px] text-neutral-500 uppercase block font-bold">Highway Route</span>
-            <span className="font-neo-heading text-base font-black text-[#08071E]">
-              {formatDistance(bookingDraft.distanceKm)}
-            </span>
-            <span className="text-[11px] font-neo-grotesk text-neutral-500 block">
-              Est. {formatDuration(bookingDraft.durationMins)}
-            </span>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#08071E] text-white border-2 border-[#08071E] shadow-[2px_2px_0_#3B38F5]">
-            <span className="font-neo-mono text-[10px] text-[#D4FF00] uppercase block font-bold">Estimated Fare</span>
-            <span className="font-neo-heading text-2xl font-black text-[#D4FF00]">
-              {formatCurrency(bookingDraft.estimatedFare)}
-            </span>
-            <span className="text-[10px] font-neo-mono text-neutral-400 block uppercase">
-              Deterministic Calc
-            </span>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-neutral-200">
-          <Link
-            to="/rider/book"
-            className="w-full sm:w-auto px-5 py-3 rounded-xl border border-neutral-300 text-neutral-600 hover:text-black font-neo-heading text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <ArrowLeft size={14} />
-            <span>Edit Route / Vehicle</span>
-          </Link>
-
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={handleConfirm}
-            className="w-full sm:w-auto px-8 py-4 rounded-xl border-2 border-[#08071E] bg-[#D4FF00] hover:bg-[#c2ec00] text-[#08071E] font-neo-heading text-xs sm:text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-[3px_3px_0_#3B38F5] hover:-translate-y-0.5 active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
-          >
-            <span>{isSubmitting ? 'Dispatching Ride...' : 'Confirm & Request Driver'}</span>
-            <ArrowRight size={16} strokeWidth={3} />
-          </button>
-        </div>
-      </div>
+              {isSubmitting ? 'Requesting…' : `Request ${category.name}`}
+            </button>
+          </section>
+        </>
+      )}
     </div>
   );
 }

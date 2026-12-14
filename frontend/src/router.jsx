@@ -4,13 +4,14 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 // Layouts
 import PublicLayout from './layouts/PublicLayout';
 import RiderLayout from './layouts/RiderLayout';
+import DriverLayout from './layouts/DriverLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 
-// Public Pages
+// Public pages
 import LandingPage from './pages/public/LandingPage';
 import HelpPage from './pages/public/HelpPage';
 
-// Customer (Rider) Pages
+// Rider pages
 import RiderDashboard from './pages/rider/RiderDashboard';
 import BookingPage from './pages/rider/BookingPage';
 import BookingConfirmation from './pages/rider/BookingConfirmation';
@@ -18,33 +19,30 @@ import ActiveRidePage from './pages/rider/ActiveRidePage';
 import TripsPage from './pages/rider/TripsPage';
 import TripDetailsPage from './pages/rider/TripDetailsPage';
 import RiderProfilePage from './pages/rider/RiderProfilePage';
-import DriverOverview from './pages/driver/DriverOverview';
+
+// Driver pages
+import DriverConsole from './pages/driver/DriverConsole';
+
+const protectedLayout = (element, role) => <ProtectedRoute role={role}>{element}</ProtectedRoute>;
 
 export const router = createBrowserRouter([
-  // Public Routes
   {
     path: '/',
     element: <PublicLayout />,
     children: [
       { index: true, element: <LandingPage /> },
-      // Direct redirects for role switching / auth routes - customer only mode
-      { path: 'role-select', element: <Navigate to="/rider/dashboard" replace /> },
-      { path: 'login', element: <Navigate to="/rider/dashboard" replace /> },
-      { path: 'register', element: <Navigate to="/rider/dashboard" replace /> },
       { path: 'help', element: <HelpPage /> },
       { path: 'contact', element: <HelpPage /> },
       { path: 'support', element: <HelpPage /> },
+      { path: 'role-select', element: <Navigate to="/rider/dashboard" replace /> },
+      { path: 'login', element: <Navigate to="/rider/dashboard" replace /> },
+      { path: 'register', element: <Navigate to="/rider/dashboard" replace /> },
     ],
   },
 
-  // Customer Routes
   {
     path: '/rider',
-    element: (
-      <ProtectedRoute>
-        <RiderLayout />
-      </ProtectedRoute>
-    ),
+    element: protectedLayout(<RiderLayout />, 'rider'),
     children: [
       { index: true, element: <RiderDashboard /> },
       { path: 'dashboard', element: <RiderDashboard /> },
@@ -58,20 +56,17 @@ export const router = createBrowserRouter([
     ],
   },
 
-  // Driver preview (read-only, backed by Supabase)
   {
     path: '/driver',
-    element: (
-      <ProtectedRoute>
-        <PublicLayout />
-      </ProtectedRoute>
-    ),
-    children: [{ index: true, element: <DriverOverview /> }],
+    element: protectedLayout(<DriverLayout />, 'driver'),
+    children: [
+      { index: true, element: <DriverConsole section="overview" /> },
+      { path: 'requests', element: <DriverConsole section="requests" /> },
+      { path: 'active', element: <DriverConsole section="active" /> },
+      { path: 'earnings', element: <DriverConsole section="earnings" /> },
+      { path: 'account', element: <RiderProfilePage /> },
+    ],
   },
 
-  // Fallback
-  {
-    path: '*',
-    element: <Navigate to="/" replace />,
-  },
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);
