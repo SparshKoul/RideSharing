@@ -56,7 +56,7 @@ export default function Sidebar() {
       </nav>
 
       <p className="px-2 text-xs leading-relaxed text-[#757575]">
-        RideEzz demo. Trips and payments are simulated.
+        Need help with a trip? Visit the help center.
       </p>
     </aside>
   );

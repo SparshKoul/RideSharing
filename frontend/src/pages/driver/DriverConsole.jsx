@@ -8,7 +8,7 @@ import {
   Clock,
   CreditCard,
   Navigation,
-  Plus,
+  Banknote,
   Star,
   TrendingUp,
   User,
@@ -25,11 +25,10 @@ import {
 } from 'recharts';
 import { useRide } from '../../hooks/useRide';
 import { useAuth } from '../../hooks/useAuth';
-import { DEFAULT_DEMO_DRIVER } from '../../data/drivers';
 import StatusBadge from '../../components/StatusBadge';
 import StatCard from '../../components/StatCard';
 import EmptyState from '../../components/EmptyState';
-import { formatCurrency, formatDateTime, formatDistance, formatDuration, getRidePin, shortRideId } from '../../utils/formatters';
+import { formatCurrency, formatDateTime, formatDistance, formatDuration, paymentLabel, shortRideId } from '../../utils/formatters';
 
 const sections = [
   { key: 'overview', label: 'Overview', to: '/driver', icon: Activity },
@@ -100,14 +99,14 @@ function EarningsChart({ data, height }) {
 export default function DriverConsole({ section = 'overview' }) {
   const {
     rides,
-    drivers,
+    driverProfile,
     driverOnline,
     setDriverOnline,
     driverAcceptRide,
     driverMarkArriving,
     driverStartTrip,
     driverCompleteTrip,
-    createSampleRequest,
+    driverCashCollected,
     addToast,
   } = useRide();
   const { currentUser } = useAuth();
@@ -116,19 +115,22 @@ export default function DriverConsole({ section = 'overview' }) {
   const [rejectedIds, setRejectedIds] = useState([]);
   const [otp, setOtp] = useState('');
   const [otpError, setOtpError] = useState('');
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [busyId, setBusyId] = useState(null);
 
   // The logged-in driver's own profile (drivers.id === users.id on the backend).
   const myId = currentUser?.id;
-  const profile = drivers.find((d) => d.id === myId);
   const driver = {
-    name: profile?.name || currentUser?.name || 'Driver',
-    rating: profile?.rating ?? 5,
-    tripsCompleted: profile?.tripsCompleted ?? 0,
-    vehicle: profile?.vehicle || DEFAULT_DEMO_DRIVER.vehicle,
+    name: driverProfile?.name || currentUser?.name || 'Driver',
+    rating: driverProfile?.rating ?? '—',
+    tripsCompleted: driverProfile?.tripsCompleted ?? 0,
+    vehicle: driverProfile?.vehicle || null,
   };
+  const hasVehicle = Boolean(driver.vehicle?.category);
   const requests = rides.filter((r) => r.status === 'searching' && !rejectedIds.includes(r.id));
   const currentTrip = rides.find((r) => r.driverId === myId && DRIVER_STATUSES.includes(r.status)) || null;
   const completedTrips = rides.filter((r) => r.status === 'completed' && r.driverId === myId);
+  const awaitingCash = completedTrips.filter((r) => r.paymentMethod === 'cash' && r.paymentStatus === 'unpaid');
   const sumEarnings = (list) => list.reduce((sum, r) => sum + (r.driverEarnings || 0), 0);
   const totalEarnings = sumEarnings(completedTrips);
   const todayEarnings = sumEarnings(completedTrips.filter((r) => sameDay(r.completedAt, daysAgo(0))));
@@ -144,9 +146,16 @@ export default function DriverConsole({ section = 'overview' }) {
   }, [completedTrips]);
   const weekTotal = weeklyData.reduce((s, d) => s + d.earnings, 0);
 
-  const toggleOnline = () => {
-    setDriverOnline(!driverOnline);
-    addToast(driverOnline ? 'You are now offline.' : 'You are online and ready for requests.', 'info');
+  const toggleOnline = async () => {
+    setStatusBusy(true);
+    await setDriverOnline(!driverOnline);
+    setStatusBusy(false);
+  };
+
+  const collectCash = async (ride) => {
+    setBusyId(ride.id);
+    await driverCashCollected(ride.id);
+    setBusyId(null);
   };
 
   const reject = (id) => {
@@ -159,22 +168,18 @@ export default function DriverConsole({ section = 'overview' }) {
     if (await driverAcceptRide(ride.id)) navigate('/driver/active');
   };
 
-  const nextAction = (ride) => {
+  const nextAction = async (ride) => {
     if (ride.status === 'driver_assigned') {
       driverMarkArriving(ride.id);
     } else if (ride.status === 'driver_arriving') {
-      // Same PIN the rider sees on their live trip screen (see getRidePin).
       if (!/^\d{4}$/.test(otp)) {
         setOtpError('Enter the 4-digit code from the rider.');
         return;
       }
-      if (otp !== getRidePin(ride)) {
-        setOtpError('That code does not match. Ask the rider again.');
-        return;
-      }
-      setOtp('');
       setOtpError('');
-      driverStartTrip(ride.id, otp);
+      // The server checks the PIN; its reason is shown in a toast when it doesn't match.
+      if (await driverStartTrip(ride.id, otp)) setOtp('');
+      else setOtpError('That code was not accepted. Check it with the rider and try again.');
     } else if (ride.status === 'in_progress') {
       driverCompleteTrip(ride.id);
     }
@@ -200,19 +205,25 @@ export default function DriverConsole({ section = 'overview' }) {
         <div>
           <div className="text-xl font-bold" role="status">{driverOnline ? "You're online" : "You're offline"}</div>
           <p className={`mt-0.5 text-sm ${driverOnline ? 'text-white/70' : 'text-[#5e5e5e]'}`}>
-            {driverOnline ? 'Requests near you will appear here.' : 'Go online to start receiving ride requests.'}
+            {!hasVehicle
+              ? 'Add your vehicle in Account to get requests for your category.'
+              : driverOnline
+                ? 'Requests near you will appear here.'
+                : 'Go online to start receiving ride requests.'}
           </p>
         </div>
       </div>
       <button
         type="button"
         onClick={toggleOnline}
+        disabled={statusBusy}
+        aria-busy={statusBusy}
         aria-pressed={driverOnline}
         // uber.css sets a black focus outline unlayered; inline colour keeps it visible on the black card.
         style={driverOnline ? { outlineColor: '#fff' } : undefined}
         className={`uber-btn ${driverOnline ? 'bg-white text-black hover:bg-[#e2e2e2]' : 'uber-btn-primary'}`}
       >
-        {driverOnline ? 'Go offline' : 'Go online'}
+        {statusBusy ? 'Updating…' : driverOnline ? 'Go offline' : 'Go online'}
       </button>
     </div>
   );
@@ -221,7 +232,15 @@ export default function DriverConsole({ section = 'overview' }) {
     <div className="space-y-8">
       <div>
         <p className="text-sm text-[#5e5e5e]">
-          {driver.name} · {driver.vehicle.model} · {driver.vehicle.plateNumber}
+          {driver.name}
+          {driver.vehicle?.model ? ` · ${driver.vehicle.model}` : ''}
+          {driver.vehicle?.plateNumber ? ` · ${driver.vehicle.plateNumber}` : ''}
+          {!hasVehicle && (
+            <>
+              {' · '}
+              <Link to="/driver/account" className="uber-link">Add your vehicle</Link>
+            </>
+          )}
         </p>
         <h1 className="mt-1 text-3xl font-bold sm:text-4xl">{sections.find((s) => s.key === section)?.label}</h1>
       </div>
@@ -283,9 +302,6 @@ export default function DriverConsole({ section = 'overview' }) {
                 {driverOnline ? `${requests.length} request${requests.length === 1 ? '' : 's'} waiting` : 'Go online to see requests'}
               </p>
             </div>
-            <button type="button" onClick={() => createSampleRequest()} className="uber-btn uber-btn-ghost uber-btn-sm self-start sm:self-auto">
-              <Plus size={16} aria-hidden="true" /> Simulate a request
-            </button>
           </div>
 
           {currentTrip && driverOnline && requests.length > 0 && (
@@ -340,12 +356,40 @@ export default function DriverConsole({ section = 'overview' }) {
               ))}
             </ul>
           ) : (
-            <EmptyState icon={Navigation} title="No requests right now" description="Simulate a request to see the full flow, or wait for a rider to book." />
+            <EmptyState icon={Navigation} title="No requests right now" description="New requests for your vehicle category show up here as soon as a rider books." />
           )}
         </div>
       )}
 
       {/* ---------- Active trip ---------- */}
+      {section === 'active' && awaitingCash.length > 0 && (
+        <section className="space-y-3" aria-labelledby="cash-title">
+          <h2 id="cash-title" className="text-xl font-bold">Collect cash</h2>
+          <ul className="space-y-3">
+            {awaitingCash.map((ride) => (
+              <li key={ride.id} className="flex flex-col gap-3 rounded-2xl bg-[#f6f6f6] p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                  <IconCircle icon={Banknote} />
+                  <div className="min-w-0">
+                    <div className="text-base font-bold">Collect {formatCurrency(ride.finalFare || ride.estimatedFare)} from {ride.riderName}</div>
+                    <div className="truncate text-sm text-[#5e5e5e]">Trip {shortRideId(ride.id)} · {ride.destination?.name} · Awaiting payment</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => collectCash(ride)}
+                  disabled={busyId === ride.id}
+                  aria-busy={busyId === ride.id}
+                  className="uber-btn uber-btn-primary shrink-0"
+                >
+                  {busyId === ride.id ? 'Saving…' : 'Cash collected'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {section === 'active' && (
         currentTrip ? (
           <div className="grid gap-6 lg:grid-cols-5">
@@ -422,10 +466,7 @@ export default function DriverConsole({ section = 'overview' }) {
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white"><User size={20} aria-hidden="true" /></span>
                   <div>
-                    <div className="text-base font-bold">{currentTrip.riderName || 'Demo rider'}</div>
-                    {currentTrip.riderRating && (
-                      <div className="flex items-center gap-1 text-sm text-[#5e5e5e]"><Star size={14} aria-hidden="true" /> {currentTrip.riderRating}</div>
-                    )}
+                    <div className="text-base font-bold">{currentTrip.riderName || 'Rider'}</div>
                   </div>
                 </div>
                 <div className="mt-5">
@@ -440,7 +481,7 @@ export default function DriverConsole({ section = 'overview' }) {
                     ['Category', currentTrip.category?.name],
                     ['Distance', formatDistance(currentTrip.distanceKm)],
                     ['Duration', formatDuration(currentTrip.durationMins)],
-                    ['Payment', currentTrip.paymentMethod],
+                    ['Payment', currentTrip.paymentMethod && paymentLabel(currentTrip.paymentMethod)],
                   ].filter(([, v]) => v).map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-3 py-3">
                       <dt className="text-[#5e5e5e]">{k}</dt>
@@ -498,7 +539,15 @@ export default function DriverConsole({ section = 'overview' }) {
                     </div>
                     <div className="shrink-0 text-right">
                       <div className="text-base font-bold">{formatCurrency(ride.driverEarnings || 0)}</div>
-                      <div className="text-sm text-[#757575]">Fare {formatCurrency(ride.finalFare || ride.estimatedFare)}</div>
+                      <div className="text-sm text-[#757575]">
+                        Fare {formatCurrency(ride.finalFare || ride.estimatedFare)}
+                        {ride.paymentStatus && (
+                          <span className={ride.paymentStatus === 'paid' ? 'text-[#05944f]' : 'text-[#8a5300]'}>
+                            {' · '}
+                            {ride.paymentStatus === 'paid' ? 'Paid' : 'Awaiting payment'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </li>
                 ))}

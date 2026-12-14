@@ -63,3 +63,9 @@ export const MOCK_LOCATIONS = [
 
 export const DEFAULT_PICKUP = MOCK_LOCATIONS[0]; // Chitkara University
 export const DEFAULT_DESTINATION = MOCK_LOCATIONS[3]; // Elante Mall
+
+/** Saved places hold either coordinates or the id of a suggested place above. */
+export const placeFromSaved = (p) =>
+  Number.isFinite(p?.lat)
+    ? { id: p.id, name: p.title, address: p.address, lat: p.lat, lng: p.lng }
+    : MOCK_LOCATIONS.find((l) => l.id === p?.locationId) || null;

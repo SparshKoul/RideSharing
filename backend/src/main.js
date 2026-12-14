@@ -17,25 +17,39 @@ import driverRouter from './routes/drivers.js';
 import analyticsRouter from './routes/analytics.js';
 import catalogRouter from './routes/catalog.js';
 import stateRouter from './routes/state.js';
+import geoRouter from './routes/geo.js';
+import eventsRouter from './routes/events.js';
+import { razorpayConfig, LIVE_DISABLED } from './services/razorpay.js';
 
 const logger = getLogger();
+if (razorpayConfig().error === LIVE_DISABLED) {
+  logger.warn('Razorpay live keys detected but RAZORPAY_ALLOW_LIVE is not true: online payments are disabled.');
+}
 const app = express();
 const PORT = process.env.PORT || 3001;
 
 // Middleware
 app.use(helmet());
 app.use(cors());
-app.use(morgan('combined'));
+// The event stream carries the JWT in its query string, so it is never written to the access log.
+const isEventStream = (req) => req.originalUrl.startsWith('/api/events');
+app.use(morgan('combined', { skip: isEventStream }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Rate limiting. The app polls rides every ~4s (≈225 req / 15 min per open tab), so the
 // general cap leaves room for that; login/register get a tight cap against password guessing.
 const isProd = process.env.NODE_ENV === 'production';
-app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: isProd ? 1500 : 10000, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: isProd ? 1500 : 10000, standardHeaders: true, legacyHeaders: false, skip: isEventStream }));
 app.use(['/api/auth/login', '/api/auth/register'], rateLimit({ windowMs: 15 * 60 * 1000, max: isProd ? 20 : 500 }));
+// Stream reconnects (EventSource retries every 5 s) get their own looser budget.
+app.use('/api/events', rateLimit({ windowMs: 15 * 60 * 1000, max: isProd ? 300 : 3000, standardHeaders: true, legacyHeaders: false }));
+// Geo endpoints hit OpenStreetMap's free servers, so cap them per client.
+app.use(['/api/geo', '/api/rides/quote'], rateLimit({ windowMs: 15 * 60 * 1000, max: isProd ? 300 : 3000, standardHeaders: true, legacyHeaders: false }));
 
 // Routes
+app.use('/api/events', eventsRouter);
+app.use('/api/geo', geoRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/rides', ridesRouter);
 app.use('/api/payments', paymentRouter);

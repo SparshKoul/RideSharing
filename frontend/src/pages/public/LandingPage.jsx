@@ -24,7 +24,8 @@ import {
 } from 'lucide-react';
 import { MOCK_LOCATIONS, DEFAULT_PICKUP, DEFAULT_DESTINATION } from '../../data/locations';
 import { RIDE_CATEGORIES } from '../../data/rideCategories';
-import { getRouteMetrics, calculateFare } from '../../utils/fareCalculator';
+import { useQuote } from '../../hooks/useQuote';
+import LocationInput from '../../components/LocationInput';
 import { formatCurrency, formatDistance, formatDuration } from '../../utils/formatters';
 import { useRideStore } from '../../store/rideStore';
 import { useAuth } from '../../hooks/useAuth';
@@ -59,15 +60,15 @@ const faqs = [
   },
   {
     q: 'How do I pay?',
-    a: 'Choose UPI, card, or cash in the rider console. Payments in this demo are simulated — no real charge is made.',
+    a: 'Pick UPI, card or cash before you book. UPI and card are paid securely through Razorpay when the trip ends; for cash, pay your driver directly.',
   },
   {
     q: 'Can I try the driver side too?',
     a: 'Absolutely. Open the Driver Console, go online, and accept incoming requests. Trip status syncs across rider and driver views.',
   },
   {
-    q: 'Is RideEzz a real ride service?',
-    a: 'No. RideEzz is a frontend demo built with React. It uses local/simulated data and does not dispatch real vehicles.',
+    q: 'How does matching work?',
+    a: 'Your request goes instantly to online drivers with the right vehicle type. The first driver to accept gets the trip, and you can follow them live on the map.',
   },
 ];
 
@@ -96,10 +97,13 @@ export default function LandingPage() {
   const [scheduleMode, setScheduleMode] = useState(false);
   const [scheduledAt, setScheduledAt] = useState(inAnHour);
   const [minTime] = useState(() => toLocalInput(new Date()));
-  const sameLocation = pickup.id === destination.id;
+  const sameLocation = Boolean(pickup && destination && pickup.id === destination.id);
+  const routeReady = Boolean(pickup && destination) && !sameLocation;
 
-  const metrics = getRouteMetrics(pickup.id, destination.id);
-  const estimatedFare = calculateFare(selectedCategory, metrics.distanceKm, metrics.durationMins);
+  // Public server quote: same prices the booking flow uses
+  const { quote, loading: quoteLoading, error: quoteError } = useQuote(routeReady ? pickup : null, destination);
+  const fareFor = (cat) => quote?.options?.find((o) => o.slug === cat.id)?.fare ?? null;
+  const estimatedFare = fareFor(selectedCategory);
 
   const openAuth = (mode) => {
     setAuthMode(mode);
@@ -108,11 +112,12 @@ export default function LandingPage() {
   };
 
   const handleRequest = () => {
-    if (sameLocation) return;
+    if (!routeReady) return;
     updateBookingDraft({
       pickup,
       destination,
       category: selectedCategory,
+      quote,
       // shortcut: the booking flow does not read scheduledAt yet, upgrade when the backend supports scheduled rides
       scheduledAt: scheduleMode ? new Date(scheduledAt).toISOString() : null,
     });
@@ -145,17 +150,6 @@ export default function LandingPage() {
     setPickup(destination);
     setDestination(pickup);
   };
-
-  const locationSelect = (value, onChange, label) => (
-    <select
-      aria-label={label}
-      value={value.id}
-      onChange={(e) => onChange(MOCK_LOCATIONS.find((l) => l.id === e.target.value) || value)}
-      className="w-full appearance-none bg-transparent text-base font-medium text-black outline-none"
-    >
-      {MOCK_LOCATIONS.map((loc) => <option key={loc.id} value={loc.id}>{loc.name} ({loc.tag})</option>)}
-    </select>
-  );
 
   return (
     <div className="min-h-screen overflow-x-clip bg-white text-black [color-scheme:light]">
@@ -257,17 +251,9 @@ export default function LandingPage() {
 
               {/* Pickup / drop-off rows joined by a route line */}
               <div className="relative space-y-3">
-                <span className="pointer-events-none absolute left-[23px] top-[28px] bottom-[28px] w-px bg-black" aria-hidden="true" />
-                <label className="flex items-center gap-4 rounded-lg bg-[#f3f3f3] px-4 py-3.5 focus-within:ring-2 focus-within:ring-black">
-                  <span className="relative z-10 h-2.5 w-2.5 shrink-0 rounded-full bg-black ring-4 ring-[#f3f3f3]" aria-hidden="true" />
-                  {locationSelect(pickup, setPickup, 'Pickup location')}
-                  <ChevronDown size={18} className="shrink-0 text-neutral-500" />
-                </label>
-                <label className="flex items-center gap-4 rounded-lg bg-[#f3f3f3] px-4 py-3.5 focus-within:ring-2 focus-within:ring-black">
-                  <span className="relative z-10 h-2.5 w-2.5 shrink-0 bg-black ring-4 ring-[#f3f3f3]" aria-hidden="true" />
-                  {locationSelect(destination, setDestination, 'Dropoff location')}
-                  <ChevronDown size={18} className="shrink-0 text-neutral-500" />
-                </label>
+                <span className="pointer-events-none absolute bottom-[28px] left-[20.5px] top-[28px] w-px bg-black" aria-hidden="true" />
+                <LocationInput label="Pickup location" placeholder="Pickup location" value={pickup} onChange={setPickup} near={destination} isPickup />
+                <LocationInput label="Dropoff location" placeholder="Dropoff location" value={destination} onChange={setDestination} near={pickup} />
                 <button
                   type="button"
                   onClick={swapLocations}
@@ -305,14 +291,24 @@ export default function LandingPage() {
                 <button
                   type="button"
                   onClick={handleRequest}
-                  disabled={sameLocation}
+                  disabled={!routeReady}
                   className={`${pill} bg-black px-6 py-3.5 text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   {requested && isAuthenticated ? 'Opening…' : scheduleMode ? 'Schedule ride' : 'Request now'}
                 </button>
-                <div className="text-sm text-[#5e5e5e]">
-                  <span className="text-lg font-bold text-black">{formatCurrency(estimatedFare)}</span>
-                  <span className="ml-2">{formatDistance(metrics.distanceKm)} · {formatDuration(metrics.durationMins)}</span>
+                <div className="text-sm text-[#5e5e5e]" aria-live="polite">
+                  {quote ? (
+                    <>
+                      <span className="text-lg font-bold text-black">{estimatedFare != null ? formatCurrency(estimatedFare) : '—'}</span>
+                      <span className="ml-2">{formatDistance(quote.distanceKm)} · {formatDuration(quote.durationMins)}</span>
+                    </>
+                  ) : quoteLoading ? (
+                    'Getting your price…'
+                  ) : quoteError ? (
+                    <span className="text-[#b3261e]">{quoteError}</span>
+                  ) : (
+                    'Enter pickup and dropoff to see your price'
+                  )}
                 </div>
               </div>
               {!isAuthenticated && (
@@ -350,12 +346,12 @@ export default function LandingPage() {
             </svg>
             <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between rounded-xl bg-white px-4 py-3 shadow-[0_4px_16px_rgba(0,0,0,0.16)] sm:left-auto sm:w-72">
               <div>
-                <span className="block text-xs text-[#5e5e5e]">Driver arrives in</span>
-                <span className="text-xl font-bold">{selectedCategory.etaMinutes} min</span>
+                <span className="block text-xs text-[#5e5e5e]">Trip time</span>
+                <span className="text-xl font-bold">{quote ? formatDuration(quote.durationMins) : '—'}</span>
               </div>
               <div className="text-right">
                 <span className="block text-xs text-[#5e5e5e]">{selectedCategory.name}</span>
-                <span className="text-sm font-medium">{formatCurrency(estimatedFare)}</span>
+                <span className="text-sm font-medium">{estimatedFare != null ? formatCurrency(estimatedFare) : '—'}</span>
               </div>
             </div>
           </div>
@@ -367,13 +363,16 @@ export default function LandingPage() {
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {RIDE_CATEGORIES.map((cat) => {
               const Icon = categoryIcons[cat.iconType] || Car;
-              const price = calculateFare(cat, metrics.distanceKm, metrics.durationMins);
+              const price = fareFor(cat);
               return (
                 <div key={cat.id} className="flex items-start justify-between gap-4 rounded-2xl bg-[#f3f3f3] p-5">
                   <div>
                     <h3 className="text-base font-bold">{cat.name}</h3>
                     <p className="mt-1 text-sm text-[#5e5e5e]">{cat.tagline}</p>
-                    <p className="mt-1 text-sm text-[#5e5e5e]">{cat.capacity} seat{cat.capacity > 1 ? 's' : ''} · {formatCurrency(price)}</p>
+                    <p className="mt-1 text-sm text-[#5e5e5e]">
+                      {cat.capacity} seat{cat.capacity > 1 ? 's' : ''}
+                      {price != null ? ` · ${formatCurrency(price)}` : ''}
+                    </p>
                     <button
                       type="button"
                       onClick={() => pickCategory(cat)}
@@ -393,12 +392,11 @@ export default function LandingPage() {
         <section className="mx-auto max-w-[1200px] px-4 py-12 sm:px-8">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="text-3xl font-bold leading-10 sm:text-4xl sm:leading-[44px]">Popular destinations</h2>
-            <p className="text-sm text-[#5e5e5e]">From {pickup.name} · {selectedCategory.name}</p>
+            <p className="text-sm text-[#5e5e5e]">Tap one to set your dropoff</p>
           </div>
           <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {MOCK_LOCATIONS.filter((loc) => loc.id !== pickup.id).map((loc) => {
-              const m = getRouteMetrics(pickup.id, loc.id);
-              const active = destination.id === loc.id;
+            {MOCK_LOCATIONS.filter((loc) => loc.id !== pickup?.id).map((loc) => {
+              const active = destination?.id === loc.id;
               return (
                 <button
                   key={loc.id}
@@ -414,9 +412,8 @@ export default function LandingPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{loc.name}</span>
-                    <span className="block text-sm text-[#5e5e5e]">{loc.tag} · {formatDistance(m.distanceKm)} · {formatDuration(m.durationMins)}</span>
+                    <span className="block truncate text-sm text-[#5e5e5e]">{loc.tag} · {loc.address}</span>
                   </span>
-                  <span className="shrink-0 font-bold">{formatCurrency(calculateFare(selectedCategory, m.distanceKm, m.durationMins))}</span>
                 </button>
               );
             })}
@@ -577,13 +574,13 @@ export default function LandingPage() {
               </div>
             ))}
             <div>
-              <h3 className="text-lg font-medium">About this demo</h3>
+              <h3 className="text-lg font-medium">About RideEzz</h3>
               <p className="mt-4 text-sm leading-6 text-white/70">
-                A frontend ride-hailing demo built with React. No real rides, payments, or accounts.
+                Request a ride to any address, track your driver live, and pay by UPI, card or cash.
               </p>
             </div>
           </div>
-          <div className="mt-14 text-xs text-white/60">© {CURRENT_YEAR} RideEzz demo. Built for learning purposes.</div>
+          <div className="mt-14 text-xs text-white/60">© {CURRENT_YEAR} RideEzz.</div>
         </div>
       </footer>
 

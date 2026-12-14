@@ -1,8 +1,7 @@
 import { useAuthStore } from '../store/authStore';
-import { HARDCODED_CUSTOMER } from '../data/riders';
 
 export function useAuth() {
-  const rider = useAuthStore((s) => s.rider) || HARDCODED_CUSTOMER;
+  const rider = useAuthStore((s) => s.rider);
   const role = useAuthStore((s) => s.role);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isBootstrapping = useAuthStore((s) => s.isBootstrapping);

@@ -50,8 +50,8 @@ const CONTACT_CHANNELS = [
 const FAQS = [
   {
     category: 'Booking & fares',
-    question: 'How do I book a simulated ride on RideEzz?',
-    answer: 'Pick your pickup and destination from the curated locations, choose a ride option, check the fare estimate and tap "Confirm booking". Your trip is sent to nearby demo drivers straight away.',
+    question: 'How do I book a ride on RideEzz?',
+    answer: 'Search for your pickup and destination (or use your current location), choose a ride option, check the upfront fare and request it. Your trip goes straight to online drivers with the right vehicle type.',
   },
   {
     category: 'Booking & fares',
@@ -81,7 +81,7 @@ const FAQS = [
   {
     category: 'Platform',
     question: 'How is my data stored?',
-    answer: 'Accounts, trips, booking drafts and profile details are stored in Supabase through the RideEzz backend API. Payments and live GPS are demo simulations.',
+    answer: 'Accounts, trips, booking drafts and profile details are stored securely in our database. Online payments are processed by Razorpay; we never see your card or UPI details. Your driver’s location is shared with you only during your trip.',
   },
   {
     category: 'Safety',

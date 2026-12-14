@@ -19,10 +19,10 @@ export default function DriverCard({ driver, compact = false }) {
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-[#5e5e5e]">
             <span className="inline-flex items-center gap-1 font-medium text-black">
               <Star size={14} fill="currentColor" aria-hidden="true" />
-              {driver.rating}
+              {driver.rating ?? 'New'}
             </span>
             <span aria-hidden="true">·</span>
-            <span>{driver.tripsCompleted}+ trips</span>
+            <span>{driver.tripsCompleted} trips</span>
             {driver.yearsExperience && (
               <>
                 <span aria-hidden="true">·</span>
@@ -32,21 +32,19 @@ export default function DriverCard({ driver, compact = false }) {
           </div>
         </div>
 
-        <a
-          href={`tel:${driver.phone}`}
-          onClick={(e) => {
-            e.preventDefault();
-            alert(`Simulated call to ${driver.name} at ${driver.phone}`);
-          }}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#efefef] transition-colors hover:bg-[#e2e2e2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
-          aria-label={`Call ${driver.name} (demo)`}
-          title="Call driver (demo)"
-        >
-          <Phone size={18} />
-        </a>
+        {driver.phone && (
+          <a
+            href={`tel:${driver.phone.replace(/\s/g, '')}`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#efefef] transition-colors hover:bg-[#e2e2e2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+            aria-label={`Call ${driver.name}`}
+            title="Call driver"
+          >
+            <Phone size={18} aria-hidden="true" />
+          </a>
+        )}
       </div>
 
-      {driver.vehicle && !compact && (
+      {driver.vehicle?.model && !compact && (
         <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#e2e2e2] pt-4">
           <div className="min-w-0">
             <div className="truncate text-base font-medium">{driver.vehicle.model}</div>

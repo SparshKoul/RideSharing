@@ -5,14 +5,22 @@ import { useRide } from '../../hooks/useRide';
 import StatusBadge from '../../components/StatusBadge';
 import DriverCard from '../../components/DriverCard';
 import MapPanel from '../../components/MapPanel';
-import { formatCurrency, formatDistance, formatDuration, formatDateTime, shortRideId } from '../../utils/formatters';
+import { formatCurrency, formatDistance, formatDuration, formatDateTime, paymentLabel, shortRideId } from '../../utils/formatters';
 
 export default function TripDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { rides, updateBookingDraft } = useRide();
+  const { rides, ridesLoaded, updateBookingDraft } = useRide();
 
   const trip = rides.find((r) => r.id === id);
+
+  if (!trip && !ridesLoaded) {
+    return (
+      <p className="mx-auto max-w-md rounded-2xl bg-[#f6f6f6] px-6 py-12 text-center text-base text-[#5e5e5e]" role="status">
+        Loading your trip…
+      </p>
+    );
+  }
 
   if (!trip) {
     return (
@@ -28,10 +36,12 @@ export default function TripDetailsPage() {
 
   const isCancelled = trip.status === 'cancelled';
   const total = trip.finalFare || trip.estimatedFare;
+  const isPaid = trip.paymentStatus === 'paid';
   const fareRows = [
-    [`Base fare (${trip.category?.name || 'Ride'})`, trip.category?.baseFare || 50],
-    [`Distance (${formatDistance(trip.distanceKm)})`, Math.round((trip.distanceKm || 10) * (trip.category?.ratePerKm || 14))],
-    [`Time (${formatDuration(trip.durationMins)})`, Math.round((trip.durationMins || 20) * (trip.category?.ratePerMin || 2))],
+    ['Ride', trip.category?.name || 'Ride'],
+    ['Distance', trip.distanceKm != null ? formatDistance(trip.distanceKm) : '—'],
+    ['Time', trip.durationMins != null ? formatDuration(trip.durationMins) : '—'],
+    ['Payment', `${paymentLabel(trip.paymentMethod)}${trip.status === 'completed' && trip.paymentStatus ? ` · ${isPaid ? 'Paid' : 'Awaiting payment'}` : ''}`],
   ];
   const dateLabel = isCancelled
     ? `Cancelled · ${formatDateTime(trip.createdAt)}`
@@ -65,7 +75,12 @@ export default function TripDetailsPage() {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="lg:col-span-5 lg:order-last">
-          <MapPanel pickup={trip.pickup} destination={trip.destination} height="h-64 sm:h-80 lg:h-[28rem]" />
+          <MapPanel
+            pickup={trip.pickup}
+            destination={trip.destination}
+            routeGeometry={trip.routeGeometry}
+            height="h-64 sm:h-80 lg:h-[28rem]"
+          />
         </div>
 
         <div className="space-y-6 lg:col-span-7">
@@ -94,7 +109,7 @@ export default function TripDetailsPage() {
           <section className="rounded-2xl border border-[#e2e2e2] p-5" aria-labelledby="receipt-title">
             <div className="flex items-baseline justify-between gap-4">
               <h2 id="receipt-title" className="text-xl font-bold">Receipt</h2>
-              <span className="text-sm text-[#757575]">{trip.paymentMethod || 'Demo payment'}</span>
+              <span className="text-sm text-[#757575]">{paymentLabel(trip.paymentMethod)}</span>
             </div>
 
             {isCancelled ? (
@@ -104,16 +119,12 @@ export default function TripDetailsPage() {
               </p>
             ) : (
               <div className="mt-3 divide-y divide-[#e2e2e2]">
-                {fareRows.map(([label, amount]) => (
+                {fareRows.map(([label, value]) => (
                   <div key={label} className="flex justify-between gap-4 py-3 text-base">
                     <span className="text-[#5e5e5e]">{label}</span>
-                    <span>{formatCurrency(amount)}</span>
+                    <span className="text-right">{value}</span>
                   </div>
                 ))}
-                <div className="flex justify-between gap-4 py-3 text-base">
-                  <span className="text-[#5e5e5e]">Platform fee</span>
-                  <span>Free</span>
-                </div>
               </div>
             )}
 
@@ -121,7 +132,18 @@ export default function TripDetailsPage() {
               <span className="text-base font-bold">{isCancelled ? 'Total charged' : 'Total'}</span>
               <span className="text-2xl font-bold">{formatCurrency(isCancelled ? 0 : total)}</span>
             </div>
-            <p className="mt-2 text-sm text-[#757575]">Demo receipt. No real payment was made.</p>
+            {trip.status === 'completed' && trip.paymentStatus && (
+              <p className={`mt-2 text-sm font-medium ${isPaid ? 'text-[#05944f]' : 'text-[#8a5300]'}`}>
+                {isPaid
+                  ? `Paid with ${paymentLabel(trip.paymentMethod)}.`
+                  : trip.paymentMethod === 'cash'
+                    ? `Pay ${formatCurrency(total)} in cash to your driver.`
+                    : 'Awaiting payment.'}
+                {!isPaid && trip.paymentMethod !== 'cash' && (
+                  <Link to={`/rider/ride/${trip.id}`} className="uber-link ml-1">Pay now</Link>
+                )}
+              </p>
+            )}
           </section>
 
           {trip.assignedDriver && (

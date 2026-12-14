@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Users, Route, Wallet } from 'lucide-react';
 import { useRide } from '../../hooks/useRide';
-import { formatCurrency, formatDistance, formatDuration } from '../../utils/formatters';
+import { formatCurrency, formatDistance, formatDuration, paymentLabel } from '../../utils/formatters';
 
 export default function BookingConfirmation() {
   const navigate = useNavigate();
@@ -11,8 +11,8 @@ export default function BookingConfirmation() {
   const [submitError, setSubmitError] = useState('');
 
   const { pickup, destination, category } = bookingDraft;
-  // Guards a direct visit to /rider/confirm with an incomplete draft
-  const draftReady = pickup && destination && category && pickup.id !== destination.id;
+  // Guards a direct visit to /rider/confirm with an incomplete or unpriced draft
+  const draftReady = pickup && destination && category && pickup.id !== destination.id && bookingDraft.estimatedFare != null;
 
   const handleConfirm = async () => {
     setIsSubmitting(true);
@@ -21,8 +21,7 @@ export default function BookingConfirmation() {
       const createdRide = await createRideRequest({ ...bookingDraft });
       navigate(`/rider/ride/${createdRide.id}`);
     } catch (err) {
-      console.error('Booking failed', err);
-      setSubmitError('We could not request your ride. Please try again.');
+      setSubmitError(err.message || 'We could not request your ride. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -31,7 +30,12 @@ export default function BookingConfirmation() {
   const details = [
     { icon: Users, label: 'Ride', value: category?.name, meta: category?.capacity ? `Up to ${category.capacity} seats` : null },
     { icon: Route, label: 'Trip', value: formatDistance(bookingDraft.distanceKm), meta: `About ${formatDuration(bookingDraft.durationMins)}` },
-    { icon: Wallet, label: 'Payment', value: bookingDraft.paymentMethod || 'UPI', meta: 'Charged after the trip' },
+    {
+      icon: Wallet,
+      label: 'Payment',
+      value: paymentLabel(bookingDraft.paymentMethod),
+      meta: bookingDraft.paymentMethod === 'cash' ? 'Pay the driver at drop-off' : 'Pay online after the trip',
+    },
   ];
 
   return (
@@ -51,7 +55,7 @@ export default function BookingConfirmation() {
       {!draftReady ? (
         <div className="rounded-2xl bg-[#f6f6f6] p-6">
           <h2 className="text-xl font-bold">Your trip isn't complete</h2>
-          <p className="mt-2 text-base text-[#5e5e5e]">Choose a pickup, a different dropoff and a ride option first.</p>
+          <p className="mt-2 text-base text-[#5e5e5e]">Choose a pickup, a different dropoff and a priced ride option first.</p>
           <Link to="/rider/book" className="uber-btn uber-btn-primary mt-5">Choose a ride</Link>
         </div>
       ) : (
@@ -105,7 +109,7 @@ export default function BookingConfirmation() {
             <div className="flex items-end justify-between gap-4">
               <div>
                 <div className="text-base font-bold">Estimated fare</div>
-                <div className="text-sm text-[#5e5e5e]">Taxes and fees included</div>
+                <div className="text-sm text-[#5e5e5e]">Taxes and fees included · final price set when you request</div>
               </div>
               <div className="text-3xl font-bold">{formatCurrency(bookingDraft.estimatedFare)}</div>
             </div>

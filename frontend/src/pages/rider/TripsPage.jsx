@@ -16,7 +16,7 @@ const LIVE = ['searching', 'driver_assigned', 'driver_arriving', 'in_progress'];
 
 export default function TripsPage() {
   const navigate = useNavigate();
-  const { rides } = useRide();
+  const { rides, ridesLoaded } = useRide();
   const [filterStatus, setFilterStatus] = useState('all'); // 'all', 'completed', 'cancelled'
 
   const filteredTrips = rides.filter((trip) => {
@@ -47,7 +47,11 @@ export default function TripsPage() {
         ))}
       </div>
 
-      {filteredTrips.length > 0 ? (
+      {!ridesLoaded && rides.length === 0 ? (
+        <p className="rounded-2xl bg-[#f6f6f6] p-6 text-center text-base text-[#5e5e5e]" role="status">
+          Loading your trips…
+        </p>
+      ) : filteredTrips.length > 0 ? (
         <ul className="divide-y divide-[#e2e2e2] border-y border-[#e2e2e2]">
           {filteredTrips.map((trip) => {
             // live rides open the tracking screen, finished ones open the receipt

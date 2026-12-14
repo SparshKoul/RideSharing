@@ -9,7 +9,8 @@ export function useRide() {
   const notifications = useRideStore((s) => s.notifications);
   const locations = useRideStore((s) => s.locations);
   const categories = useRideStore((s) => s.categories);
-  const drivers = useRideStore((s) => s.drivers);
+  const driverProfile = useRideStore((s) => s.driverProfile);
+  const ridesLoaded = useRideStore((s) => s.ridesLoaded);
   const isLoading = useRideStore((s) => s.isLoading);
   const isConnected = useRideStore((s) => s.isConnected);
   const loadCatalog = useRideStore((s) => s.loadCatalog);
@@ -20,8 +21,6 @@ export function useRide() {
   const swapPickupAndDestination = useRideStore((s) => s.swapPickupAndDestination);
   const setDriverOnline = useRideStore((s) => s.setDriverOnline);
   const createRideRequest = useRideStore((s) => s.createRideRequest);
-  const autoAssignDriver = useRideStore((s) => s.autoAssignDriver);
-  const advanceRideSimulation = useRideStore((s) => s.advanceRideSimulation);
   const driverAcceptRide = useRideStore((s) => s.driverAcceptRide);
   const driverRejectRide = useRideStore((s) => s.driverRejectRide);
   const driverMarkArriving = useRideStore((s) => s.driverMarkArriving);
@@ -29,7 +28,9 @@ export function useRide() {
   const driverCompleteTrip = useRideStore((s) => s.driverCompleteTrip);
   const cancelRide = useRideStore((s) => s.cancelRide);
   const submitRideRating = useRideStore((s) => s.submitRideRating);
-  const createSampleRequest = useRideStore((s) => s.createSampleRequest);
+  const driverCashCollected = useRideStore((s) => s.driverCashCollected);
+  const payForRide = useRideStore((s) => s.payForRide);
+  const saveDriverProfile = useRideStore((s) => s.saveDriverProfile);
   const addToast = useRideStore((s) => s.addToast);
   const removeToast = useRideStore((s) => s.removeToast);
   const resetAllRideData = useRideStore((s) => s.resetAllRideData);
@@ -59,7 +60,8 @@ export function useRide() {
     notifications,
     locations,
     categories,
-    drivers,
+    driverProfile,
+    ridesLoaded,
     isLoading,
     isConnected,
     loadCatalog,
@@ -73,8 +75,6 @@ export function useRide() {
     swapPickupAndDestination,
     setDriverOnline,
     createRideRequest,
-    autoAssignDriver,
-    advanceRideSimulation,
     driverAcceptRide,
     driverRejectRide,
     driverMarkArriving,
@@ -82,7 +82,9 @@ export function useRide() {
     driverCompleteTrip,
     cancelRide,
     submitRideRating,
-    createSampleRequest,
+    driverCashCollected,
+    payForRide,
+    saveDriverProfile,
     addToast,
     removeToast,
     resetAllRideData,

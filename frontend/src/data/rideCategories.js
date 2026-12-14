@@ -85,7 +85,7 @@ export const RIDE_CATEGORIES = [
     etaMinutes: 5,
     description: 'Chauffeured luxury European sedans with VIP amenities.',
     sampleVehicle: 'Mercedes C-Class / BMW 3 Series',
-    badge: 'VIP LUXURY',
+    badge: 'LUXURY',
     badgeColor: '#000000',
     iconType: 'crown',
   },
