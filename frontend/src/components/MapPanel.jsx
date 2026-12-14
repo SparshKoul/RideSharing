@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Polyline, Tooltip, useMap } from 'react-leaflet';
-import { generateRoutePoints } from '../utils/routeSimulator';
 
 // divIcon instead of Leaflet's default image marker, whose asset paths break under Vite
 const marker = (size, radius, ring = '#ffffff') =>
@@ -14,50 +13,48 @@ const marker = (size, radius, ring = '#ffffff') =>
 
 const PICKUP_ICON = marker(18, '50%');
 const DESTINATION_ICON = marker(16, '2px');
-const VEHICLE_ICON = marker(24, '50%', '#05944f');
-
-// shortcut: vehicle position is derived from ride status, not GPS; replace with live driver coordinates once the backend streams them
-const VEHICLE_PROGRESS = { driver_assigned: 0, driver_arriving: 0, in_progress: 0.5, completed: 1 };
+const CAR_ICON = L.divIcon({
+  className: '',
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  html: '<div style="width:34px;height:34px;border-radius:50%;background:#000;border:3px solid #05944f;box-shadow:0 1px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></svg></div>',
+});
 
 const hasCoords = (loc) => Number.isFinite(loc?.lat) && Number.isFinite(loc?.lng);
 
-function FitRoute({ points }) {
+/** Refit when the route changes, or once when the driver first shows up; live moves don't steal the view. */
+function FitRoute({ points, fitKey }) {
   const map = useMap();
   useEffect(() => {
-    map.fitBounds(points, { padding: [40, 40] });
-  }, [map, points]);
+    map.fitBounds(points, { padding: [40, 40], maxZoom: 16 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refit only when fitKey changes
+  }, [map, fitKey]);
   return null;
 }
 
-export default function MapPanel({ pickup, destination, activeStatus, height = 'h-72 sm:h-96' }) {
+export default function MapPanel({ pickup, destination, routeGeometry, driverLocation, height = 'h-72 sm:h-96' }) {
   const ready = hasCoords(pickup) && hasCoords(destination);
-  const [pLat, pLng, dLat, dLng] = ready
-    ? [pickup.lat, pickup.lng, destination.lat, destination.lng]
-    : [];
-  // Memoised on coordinates so FitRoute only refits when the route actually changes
+  const [pLat, pLng, dLat, dLng] = ready ? [pickup.lat, pickup.lng, destination.lat, destination.lng] : [];
+
+  // Road path from the server when available, otherwise a straight line
   const routePoints = useMemo(
-    () =>
-      pLat == null
-        ? []
-        : generateRoutePoints({ lat: pLat, lng: pLng }, { lat: dLat, lng: dLng }, 24),
-    [pLat, pLng, dLat, dLng]
+    () => (pLat == null ? [] : routeGeometry?.length > 1 ? routeGeometry : [[pLat, pLng], [dLat, dLng]]),
+    [pLat, pLng, dLat, dLng, routeGeometry]
   );
 
-  const progress = VEHICLE_PROGRESS[activeStatus];
-  const vehiclePoint =
-    progress != null && routePoints.length
-      ? routePoints[Math.round(progress * (routePoints.length - 1))]
-      : null;
+  const car = hasCoords(driverLocation) ? [driverLocation.lat, driverLocation.lng] : null;
+  const fitKey = `${pLat},${pLng},${dLat},${dLng},${routePoints.length},${Boolean(car)}`;
+  const fitPoints = car ? [...routePoints, car] : routePoints;
 
   return (
     <div className={`relative w-full ${height} overflow-hidden rounded-2xl bg-[#eef1ef]`}>
       {ready ? (
-        <MapContainer center={routePoints[0]} zoom={12} scrollWheelZoom={false} className="absolute inset-0">
+        <MapContainer center={[pLat, pLng]} zoom={12} scrollWheelZoom={false} className="absolute inset-0">
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <FitRoute points={routePoints} />
+          <FitRoute points={fitPoints} fitKey={fitKey} />
           <Polyline positions={routePoints} pathOptions={{ color: '#000000', weight: 4 }} />
           <Marker position={[pLat, pLng]} icon={PICKUP_ICON}>
             <Tooltip>Pickup: {pickup.name}</Tooltip>
@@ -65,9 +62,9 @@ export default function MapPanel({ pickup, destination, activeStatus, height = '
           <Marker position={[dLat, dLng]} icon={DESTINATION_ICON}>
             <Tooltip>Dropoff: {destination.name}</Tooltip>
           </Marker>
-          {vehiclePoint && (
-            <Marker position={vehiclePoint} icon={VEHICLE_ICON}>
-              <Tooltip>Your ride</Tooltip>
+          {car && (
+            <Marker position={car} icon={CAR_ICON}>
+              <Tooltip>Driver's live location</Tooltip>
             </Marker>
           )}
         </MapContainer>

@@ -15,7 +15,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useRide } from '../../hooks/useRide';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
-import { formatCurrency, formatDistance, formatDateTime, shortRideId } from '../../utils/formatters';
+import { formatCurrency, formatDistance, formatDateTime, paymentLabel, shortRideId } from '../../utils/formatters';
+import { placeFromSaved } from '../../data/locations';
 
 export default function RiderDashboard() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export default function RiderDashboard() {
     riderCompletedTripsCount,
     bookingDraft,
     categories,
-    locations,
+    ridesLoaded,
     updateBookingDraft,
   } = useRide();
 
@@ -45,7 +46,7 @@ export default function RiderDashboard() {
   };
 
   const pickPlace = (place) => {
-    const destination = locations?.find((l) => l.id === place.locationId);
+    const destination = placeFromSaved(place);
     if (destination) updateBookingDraft({ destination });
     navigate('/rider/book');
   };
@@ -65,7 +66,7 @@ export default function RiderDashboard() {
           <Search size={22} aria-hidden="true" />
           <span className="flex-1 min-w-0">
             <span className="block text-xl font-bold">Where to?</span>
-            {bookingDraft?.pickup && (
+            {bookingDraft?.pickup && bookingDraft?.destination && bookingDraft.estimatedFare != null && (
               <span className="block truncate text-sm text-[#5e5e5e]">
                 {bookingDraft.pickup?.name} → {bookingDraft.destination?.name} · {formatDistance(bookingDraft.distanceKm)} · from {formatCurrency(bookingDraft.estimatedFare)}
               </span>
@@ -121,7 +122,7 @@ export default function RiderDashboard() {
                   </span>
                   <span>
                     <span className="block text-base font-bold">{cat.name}</span>
-                    <span className="block text-sm text-[#5e5e5e]">{cat.etaMinutes} min away</span>
+                    <span className="block text-sm text-[#5e5e5e]">{cat.tagline}</span>
                   </span>
                 </button>
               );
@@ -191,15 +192,18 @@ export default function RiderDashboard() {
                   </span>
                   <span className="shrink-0 text-right">
                     <span className="block text-base font-bold">{formatCurrency(trip.finalFare || trip.estimatedFare)}</span>
-                    <span className="block text-xs text-[#757575]">{trip.paymentMethod}</span>
+                    <span className="block text-xs text-[#757575]">
+                      {paymentLabel(trip.paymentMethod)}
+                      {trip.status === 'completed' && trip.paymentStatus === 'unpaid' ? ' · Awaiting payment' : ''}
+                    </span>
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-4 rounded-2xl bg-[#f6f6f6] p-6 text-center text-base text-[#5e5e5e]">
-            No trips yet. Book your first ride to see it here.
+          <p className="mt-4 rounded-2xl bg-[#f6f6f6] p-6 text-center text-base text-[#5e5e5e]" role="status">
+            {ridesLoaded ? 'No trips yet. Book your first ride to see it here.' : 'Loading your trips…'}
           </p>
         )}
       </section>

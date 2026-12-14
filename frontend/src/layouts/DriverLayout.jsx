@@ -4,8 +4,10 @@ import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import MobileNavigation from '../components/MobileNavigation';
 import IncomingRequestModal from '../components/IncomingRequestModal';
+import { useDriverTracking } from '../hooks/useDriverTracking';
 
 export default function DriverLayout() {
+  useDriverTracking();
   return (
     <div className="uber-page flex flex-col">
       <Navbar />

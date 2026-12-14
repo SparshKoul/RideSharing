@@ -1,62 +1,74 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpDown, Bookmark } from 'lucide-react';
+import { ArrowUpDown, Bookmark, Banknote, CreditCard, Smartphone } from 'lucide-react';
 import { useRide } from '../../hooks/useRide';
 import { useAuth } from '../../hooks/useAuth';
+import { useQuote } from '../../hooks/useQuote';
 import LocationInput from '../../components/LocationInput';
 import RideOptionCard from '../../components/RideOptionCard';
 import MapPanel from '../../components/MapPanel';
-import { MOCK_LOCATIONS } from '../../data/locations';
-import { calculateCategoryOptions } from '../../utils/fareCalculator';
+import { placeFromSaved } from '../../data/locations';
+import { RIDE_CATEGORIES } from '../../data/rideCategories';
 import { formatCurrency, formatDistance, formatDuration } from '../../utils/formatters';
+
+const PAYMENT_OPTIONS = [
+  ['upi', 'UPI', Smartphone],
+  ['card', 'Card', CreditCard],
+  ['cash', 'Cash', Banknote],
+];
 
 export default function BookingPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const {
-    bookingDraft,
-    updateBookingDraft,
-    swapPickupAndDestination,
-  } = useRide();
+  const { bookingDraft, updateBookingDraft, swapPickupAndDestination } = useRide();
+  const { pickup, destination } = bookingDraft;
+  const { quote, loading, error: quoteError } = useQuote(pickup, destination);
 
   const [validationError, setValidationError] = useState('');
 
-  // Calculate live options for the current pickup/destination
-  const categoryOptions = calculateCategoryOptions(
-    bookingDraft.pickup?.id,
-    bookingDraft.destination?.id
-  );
-  // Fare shown comes from the live options so it never lags behind a cleared/changed location
-  const selectedOption = categoryOptions.find((c) => c.id === bookingDraft.category?.id);
-  const routeReady = bookingDraft.pickup && bookingDraft.destination;
+  // Keep the latest server quote on the draft so the review page and dashboard use the same prices
+  useEffect(() => {
+    if (quote && quote !== bookingDraft.quote) updateBookingDraft({ quote });
+  }, [quote, bookingDraft.quote, updateBookingDraft]);
 
-  const handleSelectCategory = (cat) => {
-    updateBookingDraft({ category: cat });
-  };
+  const categoryOptions = (quote?.options || [])
+    .map((opt) => {
+      const local = RIDE_CATEGORIES.find((c) => c.id === opt.slug);
+      return { ...local, id: opt.slug, name: local?.name || opt.name, capacity: opt.capacity ?? local?.capacity, estimatedFare: opt.fare };
+    });
+  const selectedOption = categoryOptions.find((c) => c.id === bookingDraft.category?.id);
+  const routeReady = pickup && destination;
 
   const handleSavedPlace = (p) => {
-    // Use the full catalogue entry so the map gets coordinates
-    const matched = MOCK_LOCATIONS.find((l) => l.id === p.locationId) || { id: p.locationId, name: p.title, address: p.address };
-    updateBookingDraft({ destination: matched });
+    const place = placeFromSaved(p);
+    if (place) updateBookingDraft({ destination: place });
   };
 
   const handleProceed = () => {
-    if (!bookingDraft.pickup || !bookingDraft.destination) {
+    if (!pickup || !destination) {
       setValidationError('Please select both a pickup and a destination.');
       return;
     }
-    if (bookingDraft.pickup.id === bookingDraft.destination.id) {
+    if (pickup.id === destination.id) {
       setValidationError('Pickup and destination cannot be the same location.');
+      return;
+    }
+    if (!quote) {
+      setValidationError(quoteError || 'Prices are still loading. Try again in a moment.');
       return;
     }
     if (!selectedOption) {
       setValidationError('Please choose a vehicle option.');
       return;
     }
-
     setValidationError('');
     navigate('/rider/confirm');
   };
+
+  let optionsStatus = '';
+  if (!routeReady) optionsStatus = 'Enter a pickup and dropoff to see prices for every option.';
+  else if (loading) optionsStatus = 'Getting prices…';
+  else if (quoteError) optionsStatus = quoteError;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,460px)_1fr] lg:gap-x-8">
@@ -68,8 +80,9 @@ export default function BookingPage() {
       {/* Map: under the title on mobile, pinned beside the panel on desktop */}
       <div className="self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <MapPanel
-          pickup={bookingDraft.pickup}
-          destination={bookingDraft.destination}
+          pickup={pickup}
+          destination={destination}
+          routeGeometry={quote?.geometry}
           height="h-56 sm:h-72 lg:h-[calc(100vh-8rem)] lg:min-h-[480px]"
         />
       </div>
@@ -82,15 +95,17 @@ export default function BookingPage() {
             <LocationInput
               label="Pickup location"
               placeholder="Pickup location"
-              value={bookingDraft.pickup}
+              value={pickup}
               onChange={(loc) => updateBookingDraft({ pickup: loc })}
+              near={destination}
               isPickup={true}
             />
             <LocationInput
               label="Dropoff location"
               placeholder="Dropoff location"
-              value={bookingDraft.destination}
+              value={destination}
               onChange={(loc) => updateBookingDraft({ destination: loc })}
+              near={pickup}
               isPickup={false}
             />
             <button
@@ -107,7 +122,7 @@ export default function BookingPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span className="text-sm text-[#5e5e5e]">Saved places</span>
               {currentUser.savedPlaces.map((p) => {
-                const active = bookingDraft.destination?.id === p.locationId;
+                const active = destination?.id === (p.locationId || p.id);
                 return (
                   <button
                     key={p.id}
@@ -137,23 +152,60 @@ export default function BookingPage() {
         <section className="mt-8" aria-labelledby="ride-options-title">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="ride-options-title" className="text-2xl font-bold">Choose a ride</h2>
-            {routeReady && (
+            {quote && (
               <span className="text-sm text-[#5e5e5e]">
-                {formatDistance(selectedOption?.distanceKm ?? bookingDraft.distanceKm)} · {formatDuration(selectedOption?.durationMins ?? bookingDraft.durationMins)}
+                {quote.estimated ? 'About ' : ''}
+                {formatDistance(quote.distanceKm)} · {formatDuration(quote.durationMins)}
               </span>
             )}
           </div>
 
-          <div className="mt-3 space-y-1" role="radiogroup" aria-labelledby="ride-options-title">
-            {categoryOptions.map((cat) => (
-              <RideOptionCard
-                key={cat.id}
-                category={cat}
-                isSelected={bookingDraft.category?.id === cat.id}
-                onSelect={() => handleSelectCategory(cat)}
-              />
-            ))}
+          {optionsStatus ? (
+            <p
+              className={`mt-3 rounded-2xl px-4 py-4 text-sm ${quoteError && !loading ? 'bg-[#fdecec] font-medium text-[#b3261e]' : 'bg-[#f6f6f6] text-[#5e5e5e]'}`}
+              role={quoteError && !loading ? 'alert' : 'status'}
+            >
+              {optionsStatus}
+            </p>
+          ) : (
+            <div className="mt-3 space-y-1" role="radiogroup" aria-labelledby="ride-options-title">
+              {categoryOptions.map((cat) => (
+                <RideOptionCard
+                  key={cat.id}
+                  category={cat}
+                  isSelected={bookingDraft.category?.id === cat.id}
+                  onSelect={() => updateBookingDraft({ category: RIDE_CATEGORIES.find((c) => c.id === cat.id) || cat })}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="mt-6" aria-labelledby="payment-title">
+          <h2 id="payment-title" className="text-base font-bold">Payment</h2>
+          <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="payment-title">
+            {PAYMENT_OPTIONS.map(([value, label, Icon]) => {
+              const active = bookingDraft.paymentMethod === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => updateBookingDraft({ paymentMethod: value })}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
+                    active ? 'bg-black text-white' : 'bg-[#efefef] text-black hover:bg-[#e2e2e2]'
+                  }`}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {label}
+                </button>
+              );
+            })}
           </div>
+          <p className="mt-2 text-sm text-[#5e5e5e]">
+            {bookingDraft.paymentMethod === 'cash' ? 'Pay your driver in cash at the end of the trip.' : 'You pay online after the trip.'}
+          </p>
         </section>
 
         {/* Request bar: sticks above the mobile tab bar while scrolling the list */}
@@ -164,7 +216,7 @@ export default function BookingPage() {
               <div className="text-sm text-[#5e5e5e]">Taxes and fees included</div>
             </div>
             <div className="shrink-0 text-xl font-bold">
-              {formatCurrency(selectedOption?.estimatedFare ?? bookingDraft.estimatedFare)}
+              {selectedOption ? formatCurrency(selectedOption.estimatedFare) : '—'}
             </div>
           </div>
           <button type="button" onClick={handleProceed} className="uber-btn uber-btn-primary uber-btn-block">

@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Check, CheckCircle2, Share2, Star, Compass, Banknote } from 'lucide-react';
+import { Check, CheckCircle2, Share2, Star, Compass, Banknote, CreditCard } from 'lucide-react';
 import { useRide } from '../../hooks/useRide';
 import { useAuth } from '../../hooks/useAuth';
 import MapPanel from '../../components/MapPanel';
 import StatusBadge from '../../components/StatusBadge';
 import DriverCard from '../../components/DriverCard';
 import ConfirmModal from '../../components/ConfirmModal';
-import { formatCurrency, formatDistance, formatDuration, formatDateTime, getRidePin, shortRideId } from '../../utils/formatters';
+import { formatCurrency, formatDistance, formatDuration, formatDateTime, paymentLabel, shortRideId } from '../../utils/formatters';
 
 const CANCELLATION_REASONS = [
   'Wait time is too long',
@@ -26,22 +26,13 @@ const STEPS = [
 ];
 const STATUS_ORDER = STEPS.map((s) => s.key);
 
-const SIMULATE_LABEL = {
-  searching: 'Match driver now',
-  driver_assigned: 'Simulate driver arrival',
-  driver_arriving: 'Start trip',
-  in_progress: 'Complete trip',
-};
-
-const pinFor = getRidePin;
-
 function headlineFor(ride) {
   const driver = ride.assignedDriver?.name?.split(' ')[0] || 'Your driver';
   switch (ride.status) {
     case 'searching':
       return ['Finding your driver', 'This usually takes a few seconds'];
     case 'driver_assigned':
-      return [`Driver arriving in ${ride.category?.etaMinutes ?? 3} min`, `${driver} is heading to your pickup`];
+      return [`${driver} is on the way`, 'Heading to your pickup'];
     case 'driver_arriving':
       return [`${driver} has arrived`, 'Meet at the pickup point and share your PIN'];
     case 'in_progress':
@@ -57,7 +48,7 @@ function headlineFor(ride) {
 
 export default function ActiveRidePage() {
   const { id } = useParams();
-  const { rides, activeRide, cancelRide, submitRideRating, advanceRideSimulation, addToast } = useRide();
+  const { rides, ridesLoaded, activeRide, cancelRide, submitRideRating, payForRide, addToast } = useRide();
   const { currentUser } = useAuth();
 
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
@@ -65,9 +56,18 @@ export default function ActiveRidePage() {
   const [ratingVal, setRatingVal] = useState(5);
   const [ratingComment, setRatingComment] = useState('');
   const [ratingSubmitted, setRatingSubmitted] = useState(false);
+  const [paying, setPaying] = useState(false);
 
   // /rider/ride/:id shows that ride only; /rider/active falls back to the live ride, then the latest one
   const ride = id ? rides.find((r) => r.id === id) : activeRide || rides[0];
+
+  if (!ride && !ridesLoaded) {
+    return (
+      <p className="mx-auto max-w-md rounded-2xl bg-[#f6f6f6] px-6 py-12 text-center text-base text-[#5e5e5e]" role="status">
+        Loading your trip…
+      </p>
+    );
+  }
 
   if (!ride) {
     return (
@@ -83,7 +83,9 @@ export default function ActiveRidePage() {
 
   const isCancellable = ['searching', 'driver_assigned', 'driver_arriving'].includes(ride.status);
   const isLive = ride.status !== 'completed' && ride.status !== 'cancelled';
-  const showPin = ride.status === 'driver_assigned' || ride.status === 'driver_arriving';
+  const showPin = Boolean(ride.otp) && (ride.status === 'driver_assigned' || ride.status === 'driver_arriving');
+  const fare = ride.finalFare || ride.estimatedFare;
+  const unpaid = ride.status === 'completed' && ride.paymentStatus === 'unpaid';
   const alreadyRated = ratingSubmitted || ride.rating != null;
   const currentIndex = STATUS_ORDER.indexOf(ride.status);
   const [headline, subline] = headlineFor(ride);
@@ -98,9 +100,10 @@ export default function ActiveRidePage() {
     setRatingSubmitted(true);
   };
 
-  // Customer-side simulation advance without switching IDs
-  const handleAdvanceSimulation = () => {
-    advanceRideSimulation(ride.id);
+  const handlePay = async () => {
+    setPaying(true);
+    await payForRide(ride.id);
+    setPaying(false);
   };
 
   const handleShare = async () => {
@@ -124,7 +127,8 @@ export default function ActiveRidePage() {
         <MapPanel
           pickup={ride.pickup}
           destination={ride.destination}
-          activeStatus={ride.status}
+          routeGeometry={ride.routeGeometry}
+          driverLocation={isLive ? ride.driverLocation : null}
           height="h-72 sm:h-96 lg:h-[calc(100vh-7rem)]"
         />
       </div>
@@ -157,9 +161,9 @@ export default function ActiveRidePage() {
             </div>
             <div
               className="shrink-0 rounded-full bg-black px-5 py-2.5 text-2xl font-bold tracking-[0.3em] text-white"
-              aria-label={`Ride PIN ${pinFor(ride).split('').join(' ')}`}
+              aria-label={`Ride PIN ${String(ride.otp).split('').join(' ')}`}
             >
-              {pinFor(ride)}
+              {ride.otp}
             </div>
           </div>
         )}
@@ -249,12 +253,19 @@ export default function ActiveRidePage() {
               <Banknote size={20} />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-base font-medium">{ride.paymentMethod || 'Payment'}</div>
+              <div className="text-base font-medium">
+                {paymentLabel(ride.paymentMethod)}
+                {ride.status === 'completed' && ride.paymentStatus && (
+                  <span className={`ml-2 text-sm font-medium ${unpaid ? 'text-[#8a5300]' : 'text-[#05944f]'}`}>
+                    {unpaid ? 'Awaiting payment' : 'Paid'}
+                  </span>
+                )}
+              </div>
               <div className="text-sm text-[#5e5e5e]">
                 {formatDistance(ride.distanceKm)} · {formatDuration(ride.durationMins)}
               </div>
             </div>
-            <div className="text-xl font-bold">{formatCurrency(ride.finalFare || ride.estimatedFare)}</div>
+            <div className="text-xl font-bold">{formatCurrency(fare)}</div>
           </div>
         </section>
 
@@ -273,14 +284,29 @@ export default function ActiveRidePage() {
           </div>
         )}
 
-        {isLive && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f6f6f6] p-4">
-            <p className="text-sm text-[#5e5e5e]">Demo: move the trip to the next step.</p>
-            <button type="button" onClick={handleAdvanceSimulation} className="uber-btn uber-btn-primary uber-btn-sm">
-              {SIMULATE_LABEL[ride.status]}
-            </button>
-          </div>
-        )}
+        {/* Payment after completion */}
+        {unpaid &&
+          (ride.paymentMethod === 'cash' ? (
+            <div className="flex items-center gap-4 rounded-2xl bg-[#f6f6f6] p-5" role="status">
+              <Banknote size={22} className="shrink-0" aria-hidden="true" />
+              <p className="text-base font-medium">Pay {formatCurrency(fare)} in cash to your driver</p>
+            </div>
+          ) : (
+            <section className="rounded-2xl bg-[#f6f6f6] p-5" aria-labelledby="pay-title">
+              <h2 id="pay-title" className="text-xl font-bold">Pay for your trip</h2>
+              <p className="mt-1 text-sm text-[#5e5e5e]">Pay securely with {paymentLabel(ride.paymentMethod)} through Razorpay.</p>
+              <button
+                type="button"
+                onClick={handlePay}
+                disabled={paying}
+                aria-busy={paying}
+                className="uber-btn uber-btn-primary uber-btn-block mt-4"
+              >
+                <CreditCard size={16} aria-hidden="true" />
+                {paying ? 'Opening payment…' : `Pay ${formatCurrency(fare)}`}
+              </button>
+            </section>
+          ))}
 
         {/* Rating after completion */}
         {ride.status === 'completed' && (

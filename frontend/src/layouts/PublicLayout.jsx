@@ -42,13 +42,13 @@ export default function PublicLayout() {
               </div>
             ))}
             <div>
-              <h3 className="text-lg font-medium">About this demo</h3>
+              <h3 className="text-lg font-medium">About RideEzz</h3>
               <p className="mt-4 text-sm leading-6 text-white/70">
-                A frontend ride-hailing demo built with React. No real rides, payments, or accounts.
+                Request a ride to any address, track your driver live, and pay by UPI, card or cash.
               </p>
             </div>
           </div>
-          <div className="mt-14 text-xs text-white/60">© {CURRENT_YEAR} RideEzz demo. Built for learning purposes.</div>
+          <div className="mt-14 text-xs text-white/60">© {CURRENT_YEAR} RideEzz.</div>
         </div>
       </footer>
     </div>

@@ -45,14 +45,10 @@ export function formatDateTime(isoString) {
 /** Short, readable trip reference for display (full id stays in URLs). */
 export const shortRideId = (id) => String(id ?? '').replace(/-/g, '').slice(0, 8).toUpperCase();
 
-/**
- * 4-digit trip PIN the rider shows and the driver must enter to start the trip.
- * shortcut: rides carry no server OTP yet, so it is derived from the ride id; use ride.otp once the backend issues one.
- */
-export function getRidePin(ride) {
-  if (ride?.otp != null) return String(ride.otp);
-  return String([...String(ride?.id ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 10000, 7)).padStart(4, '0');
-}
+const PAYMENT_LABELS = { upi: 'UPI', card: 'Card', cash: 'Cash' };
+
+/** 'upi' → 'UPI'; older rides without a method show a neutral label. */
+export const paymentLabel = (method) => PAYMENT_LABELS[String(method || '').toLowerCase()] || 'Payment';
 
 /**
  * Status label + badge colours (light theme). Only StatusBadge reads the colour fields.

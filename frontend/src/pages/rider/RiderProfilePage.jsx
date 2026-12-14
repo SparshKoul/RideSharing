@@ -1,12 +1,78 @@
 import React, { useState } from 'react';
-import { RotateCcw, Star, Award, Hash } from 'lucide-react';
+import { RotateCcw, Star, Hash } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useRide } from '../../hooks/useRide';
 import ConfirmModal from '../../components/ConfirmModal';
+import { RIDE_CATEGORIES } from '../../data/rideCategories';
+
+function VehicleForm({ vehicle, onSave }) {
+  const [form, setForm] = useState({
+    category: vehicle?.category || '',
+    model: vehicle?.model || '',
+    plateNumber: vehicle?.plateNumber || '',
+    color: vehicle?.color || '',
+  });
+  const [saving, setSaving] = useState(false);
+  const field = (key) => ({
+    id: `vehicle-${key}`,
+    value: form[key],
+    onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.value })),
+    className: 'uber-input',
+  });
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    await onSave({
+      vehicle: {
+        category: form.category,
+        model: form.model.trim(),
+        plateNumber: form.plateNumber.trim().toUpperCase(),
+        color: form.color.trim(),
+      },
+    });
+    setSaving(false);
+  };
+
+  return (
+    <section className="rounded-2xl border border-[#e2e2e2] p-6 sm:p-8" aria-labelledby="vehicle-title">
+      <h2 id="vehicle-title" className="text-xl font-bold">Vehicle</h2>
+      <p className="mt-1 text-sm text-[#5e5e5e]">You get ride requests for this category only.</p>
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <div>
+          <label htmlFor="vehicle-category" className="uber-label">Ride category</label>
+          <select required {...field('category')}>
+            <option value="" disabled>Choose a category</option>
+            {RIDE_CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>{c.name} · up to {c.capacity} seat{c.capacity > 1 ? 's' : ''}</option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="vehicle-model" className="uber-label">Make and model</label>
+            <input type="text" required placeholder="e.g. Maruti Suzuki Dzire" {...field('model')} />
+          </div>
+          <div>
+            <label htmlFor="vehicle-plateNumber" className="uber-label">Plate number</label>
+            <input type="text" required autoCapitalize="characters" placeholder="e.g. PB 65 AB 1234" {...field('plateNumber')} />
+          </div>
+          <div>
+            <label htmlFor="vehicle-color" className="uber-label">Colour</label>
+            <input type="text" required placeholder="e.g. White" {...field('color')} />
+          </div>
+        </div>
+        <button type="submit" disabled={saving} aria-busy={saving} className="uber-btn uber-btn-primary">
+          {saving ? 'Saving…' : 'Save vehicle'}
+        </button>
+      </form>
+    </section>
+  );
+}
 
 export default function RiderProfilePage() {
   const { currentUser, role, updateRiderProfile } = useAuth();
-  const { resetAllRideData, addToast } = useRide();
+  const { resetAllRideData, addToast, driverProfile, saveDriverProfile } = useRide();
   const isDriver = role === 'driver';
   const roleLabel = isDriver ? 'Driver' : 'Rider';
 
@@ -18,7 +84,9 @@ export default function RiderProfilePage() {
   const handleSave = (e) => {
     e.preventDefault();
     updateRiderProfile({ name: name.trim(), email: email.trim(), phone: phone.trim() });
-    addToast('Profile changes saved', 'success');
+    // Riders see the driver's name and phone from the driver profile, so keep it in sync
+    if (isDriver) saveDriverProfile({ name: name.trim(), phone: phone.trim() });
+    else addToast('Profile changes saved', 'success');
   };
 
   // Reload trips and the booking draft from the database; the session stays signed in.
@@ -46,20 +114,16 @@ export default function RiderProfilePage() {
             {[currentUser?.email, currentUser?.phone].filter(Boolean).join(' · ')}
           </p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            <span className="uber-chip bg-white">
-              <Star size={14} aria-hidden="true" />
-              {currentUser?.rating || 4.96} {roleLabel.toLowerCase()} rating
-            </span>
+            {(isDriver ? driverProfile?.rating : currentUser?.rating) != null && (
+              <span className="uber-chip bg-white">
+                <Star size={14} aria-hidden="true" />
+                {isDriver ? driverProfile.rating : currentUser.rating} {roleLabel.toLowerCase()} rating
+              </span>
+            )}
             <span className="uber-chip bg-white">
               <Hash size={14} aria-hidden="true" />
               {roleLabel} ID: {currentUser?.id || '—'}
             </span>
-            {!isDriver && (
-              <span className="uber-chip bg-white">
-                <Award size={14} aria-hidden="true" />
-                Gold tier
-              </span>
-            )}
           </div>
         </div>
       </section>
@@ -107,6 +171,11 @@ export default function RiderProfilePage() {
           <button type="submit" className="uber-btn uber-btn-primary">Save changes</button>
         </form>
       </section>
+
+      {isDriver && (
+        // Remount once the profile loads so the form starts from the saved vehicle
+        <VehicleForm key={driverProfile ? 'loaded' : 'empty'} vehicle={driverProfile?.vehicle} onSave={saveDriverProfile} />
+      )}
 
       <section className="rounded-2xl border border-[#e2e2e2] p-6 sm:p-8">
         <h2 className="text-xl font-bold">Sync data</h2>

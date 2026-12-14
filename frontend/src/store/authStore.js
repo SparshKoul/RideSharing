@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { HARDCODED_CUSTOMER } from '../data/riders';
 import * as api from '../utils/api';
 
 const DEMO_EMAIL = 'demo.rider@rideezz.demo';
@@ -8,8 +7,8 @@ const DEMO_PASSWORD = 'demo1234';
 /** Acquire a JWT and restore the server-side profile. */
 export const useAuthStore = create((set, get) => ({
   role: 'rider',
-  customer: HARDCODED_CUSTOMER,
-  rider: HARDCODED_CUSTOMER,
+  customer: null,
+  rider: null,
   driver: null,
   isAuthenticated: false,
   token: api.getAuthToken(),
@@ -22,11 +21,11 @@ export const useAuthStore = create((set, get) => ({
       const state = await api.getState();
       const saved = state?.profile;
       if (saved) {
-        const rider = { ...HARDCODED_CUSTOMER, ...saved };
+        const rider = { ...get().rider, ...saved, id: get().rider?.id, email: get().rider?.email };
         set({ rider, customer: rider });
       }
-    } catch (err) {
-      // Offline - keep the local demo identity
+    } catch {
+      // Offline - keep the identity from the token
     }
   },
 
@@ -42,8 +41,8 @@ export const useAuthStore = create((set, get) => ({
       // Restore the real role/identity from the DB, not the hardcoded fallback
       set({
         role: user.role || 'rider',
-        rider: { ...HARDCODED_CUSTOMER, ...user },
-        customer: { ...HARDCODED_CUSTOMER, ...user },
+        rider: user,
+        customer: user,
       });
       await get().loadProfile();
       set({ isAuthenticated: true, token: api.getAuthToken(), authError: null });
@@ -66,12 +65,7 @@ export const useAuthStore = create((set, get) => ({
     set({ authError: null });
     try {
       const { user } = await api.login(email, password, role);
-      const rider = {
-        ...HARDCODED_CUSTOMER,
-        id: user.id,
-        email: user.email,
-        name: user.name || email.split('@')[0],
-      };
+      const rider = { ...user, name: user.name || email.split('@')[0] };
       set({ role: user.role || 'rider', customer: rider, rider, isAuthenticated: true, token: api.getAuthToken() });
       await get().loadProfile();
       return user;
@@ -86,11 +80,9 @@ export const useAuthStore = create((set, get) => ({
     try {
       const { user } = await api.register(payload);
       const rider = {
-        ...HARDCODED_CUSTOMER,
-        id: user.id,
-        email: user.email,
+        ...user,
         name: user.name || payload.fullName || user.email.split('@')[0],
-        phone: payload.phone || '',
+        phone: user.phone || payload.phone || '',
       };
       set({ role: user.role || 'rider', customer: rider, rider, isAuthenticated: true, token: api.getAuthToken() });
       await get().loadProfile();
@@ -124,19 +116,21 @@ export const useAuthStore = create((set, get) => ({
     api.setAuthToken(null);
     set({
       role: 'rider',
-      customer: HARDCODED_CUSTOMER,
-      rider: HARDCODED_CUSTOMER,
+      customer: null,
+      rider: null,
       isAuthenticated: false,
       token: null,
     });
   },
 
   logout: () => {
+    // Best effort: stop sending requests to a driver who signed out (the token is read before it is cleared)
+    if (get().role === 'driver') api.updateDriverStatus({ online: false }).catch(() => {});
     api.setAuthToken(null);
     set({
       role: 'rider',
-      customer: HARDCODED_CUSTOMER,
-      rider: HARDCODED_CUSTOMER,
+      customer: null,
+      rider: null,
       isAuthenticated: false,
       token: null,
       authError: null,

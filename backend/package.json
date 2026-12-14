@@ -9,7 +9,7 @@
     "start": "node src/main.js",
     "dev": "node --watch dist/index.js",
     "build": "tsc",
-    "test": "jest"
+    "test": "node --test src/services/*.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.46.0",

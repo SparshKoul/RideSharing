@@ -1,5 +1,5 @@
 import React from 'react';
-import { Users, Clock, Sparkles, Car, Bike, Zap, Crown } from 'lucide-react';
+import { Users, Sparkles, Car, Bike, Zap, Crown } from 'lucide-react';
 import { formatCurrency } from '../utils/formatters';
 
 const ICONS = { car: Car, bike: Bike, sparkles: Sparkles, users: Users, zap: Zap, crown: Crown };
@@ -41,16 +41,12 @@ export default function RideOptionCard({
             </span>
           )}
         </span>
-        <span className="mt-0.5 flex items-center gap-1 text-sm text-[#5e5e5e]">
-          <Clock size={14} aria-hidden="true" />
-          {category.etaMinutes} min away
-        </span>
         {category.tagline && (
           <span className="mt-0.5 block truncate text-sm text-[#757575]">{category.tagline}</span>
         )}
       </span>
 
-      <span className="shrink-0 text-right text-base font-bold">{formatCurrency(category.estimatedFare)}</span>
+      <span className="shrink-0 text-right text-base font-bold">{category.estimatedFare != null ? formatCurrency(category.estimatedFare) : '—'}</span>
     </button>
   );
 }
