@@ -91,7 +91,7 @@ export default function BookingPage() {
       <div className="min-w-0 lg:col-start-1">
         <section aria-label="Pickup and dropoff">
           <div className="relative space-y-3">
-            <span className="pointer-events-none absolute bottom-[28px] left-[20.5px] top-[28px] w-px bg-black" aria-hidden="true" />
+            <span className="pointer-events-none absolute bottom-[28px] left-[20.5px] top-[28px] z-[1] w-px bg-black" aria-hidden="true" />
             <LocationInput
               label="Pickup location"
               placeholder="Pickup location"
