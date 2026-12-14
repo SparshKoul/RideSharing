@@ -1,5 +1,5 @@
 /**
- * Hardcoded Customer Profile for RideEzz
+ * Hardcoded customer profile for the RideEzz demo
  * Dedicated customer-only data with fixed ID and verified account details.
  */
 export const HARDCODED_CUSTOMER = {
@@ -10,7 +10,7 @@ export const HARDCODED_CUSTOMER = {
   avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
   rating: 4.96,
   role: 'customer',
-  accountType: 'RideEzz Prime Gold Customer',
+  accountType: 'RideEzz Gold Customer',
   memberSince: 'March 2024',
   totalRides: 38,
   totalSpent: 8940,

@@ -95,8 +95,11 @@ export const adaptLocation = (row) =>
 export const adaptCategory = (row) => {
   if (!row) return null;
   const base = mergeBySlug(row, 'categories', RIDE_CATEGORIES);
+  // Display names come from the frontend catalog so branding matches everywhere; prices come from the DB.
+  const local = RIDE_CATEGORIES.find((c) => c.id === base.id);
   return {
     ...base,
+    name: local?.name ?? base.name,
     baseFare: Number(row.base_fare ?? base.baseFare),
     ratePerKm: Number(row.rate_per_km ?? base.ratePerKm),
     ratePerMin: Number(row.rate_per_min ?? base.ratePerMin),

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
-import Toast from '../components/Toast';
-import { Zap, Shield, ArrowRight } from 'lucide-react';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 export default function PublicLayout() {
   const location = useLocation();
@@ -11,75 +11,46 @@ export default function PublicLayout() {
   if (isHome) {
     return (
       <div className="min-h-screen">
-        <main>
-          <Outlet />
-        </main>
-        <Toast />
+        <Outlet />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#08071E] text-white selection:bg-[#D4FF00] selection:text-[#08071E] overflow-x-clip">
-      {/* Background Dot Pattern */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none opacity-10 z-0"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.4) 1.5px, transparent 1.5px)',
-          backgroundSize: '24px 24px',
-        }}
-      />
-
-      {/* Top Navbar */}
+    <div className="uber-page flex flex-col">
       <Navbar />
-
-      {/* Main Outlet */}
-      <main className="flex-1 relative z-10">
+      <main className="flex-1">
         <Outlet />
       </main>
-
-      {/* Global Toast */}
-      <Toast />
-
-      {/* Footer */}
-      <footer className="relative z-10 bg-[#08071E] border-t-2 border-[#0B0630] py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#D4FF00] border-2 border-[#08071E] shadow-[2px_2px_0_#3B38F5] flex items-center justify-center text-[#08071E] font-black">
-              <Zap size={22} fill="#08071E" />
-            </div>
+      <footer className="bg-black text-white">
+        <div className="mx-auto max-w-[1200px] px-4 py-14 sm:px-8">
+          <div className="text-2xl font-bold tracking-tight">RideEzz</div>
+          <Link to="/help" className="mt-6 inline-block text-base hover:underline">Visit Help Center</Link>
+          <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['Ride', [['Request a ride', '/rider/book'], ['Your trips', '/rider/trips'], ['Account', '/rider/profile']]],
+              ['Drive', [['Driver console', '/driver'], ['Earnings', '/driver/earnings']]],
+              ['Company', [['Help center', '/help'], ['Contact', '/contact']]],
+            ].map(([heading, links]) => (
+              <div key={heading}>
+                <h3 className="text-lg font-medium">{heading}</h3>
+                <div className="mt-4 space-y-3 text-sm text-white/70">
+                  {links.map(([label, to]) => (
+                    <Link key={label} to={to} className="block hover:text-white">{label}</Link>
+                  ))}
+                </div>
+              </div>
+            ))}
             <div>
-              <div className="font-neo-heading text-lg font-black uppercase tracking-tight text-white">
-                RIDE<span className="text-[#D4FF00]">EZZ</span>
-              </div>
-              <div className="font-neo-mono text-[10px] text-[#A5A1CE] uppercase tracking-wider">
-                Autonomous & High-Voltage Ride Protocol
-              </div>
+              <h3 className="text-lg font-medium">About this demo</h3>
+              <p className="mt-4 text-sm leading-6 text-white/70">
+                A frontend ride-hailing demo built with React. No real rides, payments, or accounts.
+              </p>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-neo-heading font-black uppercase text-[#A5A1CE]">
-            <Link to="/role-select" className="hover:text-[#D4FF00] transition-colors">
-              Role Selection
-            </Link>
-            <Link to="/rider" className="hover:text-[#D4FF00] transition-colors">
-              Rider Console
-            </Link>
-            <Link to="/driver" className="hover:text-[#D4FF00] transition-colors">
-              Driver Console
-            </Link>
-            <Link to="/help" className="hover:text-[#D4FF00] transition-colors">
-              Support & Contact
-            </Link>
-          </div>
-
-          <div className="font-neo-mono text-[11px] text-neutral-500 font-bold uppercase">
-            © 2026 RideEzz Mobility Protocol
-          </div>
+          <div className="mt-14 text-xs text-white/60">© {CURRENT_YEAR} RideEzz demo. Built for learning purposes.</div>
         </div>
       </footer>
     </div>
   );
 }
-

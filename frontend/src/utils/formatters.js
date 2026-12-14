@@ -43,65 +43,28 @@ export function formatDateTime(isoString) {
 }
 
 /**
- * Format status strings to user-friendly titles and colors
+ * 4-digit trip PIN the rider shows and the driver must enter to start the trip.
+ * shortcut: rides carry no server OTP yet, so it is derived from the ride id; use ride.otp once the backend issues one.
  */
+export function getRidePin(ride) {
+  if (ride?.otp != null) return String(ride.otp);
+  return String([...String(ride?.id ?? '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 10000, 7)).padStart(4, '0');
+}
+
+/**
+ * Status label + badge colours (light theme). Only StatusBadge reads the colour fields.
+ */
+const STATUS_STYLES = {
+  searching: ['Finding driver', 'text-black', 'bg-[#efefef]', 'border-transparent', 'bg-black'],
+  driver_assigned: ['Driver assigned', 'text-[#1a56db]', 'bg-[#e8effd]', 'border-transparent', 'bg-[#1a56db]'],
+  driver_arriving: ['Driver arriving', 'text-[#8a5300]', 'bg-[#fff4e0]', 'border-transparent', 'bg-[#c47a00]'],
+  in_progress: ['On trip', 'text-[#05944f]', 'bg-[#e6f4ec]', 'border-transparent', 'bg-[#05944f]'],
+  completed: ['Completed', 'text-[#05944f]', 'bg-[#e6f4ec]', 'border-transparent', 'bg-[#05944f]'],
+  cancelled: ['Cancelled', 'text-[#b3261e]', 'bg-[#fdecec]', 'border-transparent', 'bg-[#b3261e]'],
+};
+
 export function getStatusDetails(status) {
-  switch (status) {
-    case 'searching':
-      return {
-        label: 'Searching Driver',
-        textColor: 'text-[#D4FF00]',
-        bgColor: 'bg-[#D4FF00]/15',
-        borderColor: 'border-[#D4FF00]/40',
-        dotColor: 'bg-[#D4FF00]',
-      };
-    case 'driver_assigned':
-      return {
-        label: 'Driver Assigned',
-        textColor: 'text-[#3B38F5]',
-        bgColor: 'bg-[#3B38F5]/15',
-        borderColor: 'border-[#3B38F5]/40',
-        dotColor: 'bg-[#3B38F5]',
-      };
-    case 'driver_arriving':
-      return {
-        label: 'Driver Arriving',
-        textColor: 'text-amber-400',
-        bgColor: 'bg-amber-400/15',
-        borderColor: 'border-amber-400/40',
-        dotColor: 'bg-amber-400',
-      };
-    case 'in_progress':
-      return {
-        label: 'Trip In Progress',
-        textColor: 'text-emerald-400',
-        bgColor: 'bg-emerald-400/15',
-        borderColor: 'border-emerald-400/40',
-        dotColor: 'bg-emerald-400',
-      };
-    case 'completed':
-      return {
-        label: 'Completed',
-        textColor: 'text-[#D4FF00]',
-        bgColor: 'bg-[#D4FF00]/15',
-        borderColor: 'border-[#D4FF00]/40',
-        dotColor: 'bg-[#D4FF00]',
-      };
-    case 'cancelled':
-      return {
-        label: 'Cancelled',
-        textColor: 'text-red-400',
-        bgColor: 'bg-red-400/15',
-        borderColor: 'border-red-400/40',
-        dotColor: 'bg-red-400',
-      };
-    default:
-      return {
-        label: status || 'Unknown',
-        textColor: 'text-neutral-400',
-        bgColor: 'bg-neutral-800',
-        borderColor: 'border-neutral-700',
-        dotColor: 'bg-neutral-400',
-      };
-  }
+  const [label, textColor, bgColor, borderColor, dotColor] =
+    STATUS_STYLES[status] || [status || 'Unknown', 'text-[#5e5e5e]', 'bg-[#efefef]', 'border-transparent', 'bg-[#757575]'];
+  return { label, textColor, bgColor, borderColor, dotColor };
 }

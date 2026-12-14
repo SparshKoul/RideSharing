@@ -1,126 +1,108 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { User, LogOut, RotateCcw, Shield, HelpCircle, ChevronDown, CheckCircle2, Cloud, CloudOff } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { User, LogOut, RotateCcw, HelpCircle, ChevronDown, Clock, Home, LayoutGrid } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useRide } from '../hooks/useRide';
 
 export default function ProfileDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
-  const { currentUser, resetAuthData, logout } = useAuth();
-  const { resetAllRideData, addToast, isConnected } = useRide();
+  const { currentUser, resetAuthData, logout, role } = useAuth();
+  const { resetAllRideData, addToast } = useRide();
+  const location = useLocation();
+  const isDriver = role === 'driver' || location.pathname.startsWith('/driver');
 
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
+    if (!isOpen) return undefined;
+    const handleClickOutside = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) setIsOpen(false);
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') setIsOpen(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen]);
 
-  const handleResetCustomer = () => {
+  const close = () => setIsOpen(false);
+
+  const handleReset = () => {
     resetAuthData();
     resetAllRideData();
-    setIsOpen(false);
-    addToast('Customer account & demo ride data restored to defaults.', 'success');
+    close();
+    addToast('Demo data reset to defaults.', 'success');
   };
 
   const handleLogout = () => {
     logout();
-    setIsOpen(false);
-    addToast('Signed out. Use Sign In or Sign Up in the navbar.', 'info');
+    close();
+    addToast('Signed out.', 'info');
   };
+
+  const name = currentUser?.name || 'Account';
+  const accountPath = isDriver ? '/driver/account' : '/rider/profile';
+  const itemClass = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[15px] text-black transition-colors hover:bg-[#f6f6f6]';
 
   return (
     <div className="relative" ref={containerRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2.5 p-1.5 sm:px-3 sm:py-2 rounded-xl border border-white/15 bg-[#121033] hover:border-white/30 transition-all cursor-pointer"
+        type="button"
+        onClick={() => setIsOpen((v) => !v)}
+        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-white transition-colors hover:bg-white/15"
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        aria-label="Open account menu"
       >
-        <div className="w-8 h-8 rounded-lg bg-[#D4FF00] border border-[#08071E] flex items-center justify-center text-[#08071E] font-black text-sm shrink-0">
-          {(currentUser?.name || 'C').charAt(0).toUpperCase()}
-        </div>
-        <div className="hidden sm:block text-left">
-          <div className="font-neo-heading text-xs font-black uppercase text-white truncate max-w-[120px]">
-            {currentUser?.name || 'Customer'}
-          </div>
-          <div className="font-neo-mono text-[9px] font-bold text-[#D4FF00] uppercase tracking-wider">
-            ID: {currentUser?.id || 'CUST-8820'}
-          </div>
-        </div>
-        <ChevronDown size={14} className="text-neutral-400 hidden sm:block" />
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-bold text-black">
+          {name.charAt(0).toUpperCase()}
+        </span>
+        <span className="hidden max-w-32 truncate text-sm font-medium sm:block">{name}</span>
+        <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
-      {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-64 bg-[#08071E] border-2 border-[#D4FF00] rounded-2xl shadow-[5px_5px_0_#3B38F5] p-3 text-white z-50 animate-in fade-in duration-150">
-          {/* Header */}
-          <div className="p-2 mb-2 border-b border-white/10">
-            <div className="flex items-center justify-between">
-              <span className="font-neo-heading text-sm font-black uppercase text-white">
-                {currentUser?.name}
-              </span>
-              <span className="font-neo-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#D4FF00] text-[#08071E] uppercase">
-                Customer
-              </span>
-            </div>
-            <div className="font-neo-grotesk text-xs text-[#A5A1CE] mt-0.5">
-              {currentUser?.email}
-            </div>
-            <div className="inline-flex items-center gap-1.5 mt-2 px-2 py-0.5 rounded bg-[#3B38F5]/20 text-[#3B38F5] font-neo-mono text-[10px] font-bold border border-[#3B38F5]/30 uppercase">
-              <CheckCircle2 size={11} className="text-[#D4FF00]" />
-              <span>Customer ID: {currentUser?.id || 'CUST-8820'}</span>
-            </div>
-            <div className={`inline-flex items-center gap-1.5 mt-2 ml-2 px-2 py-0.5 rounded font-neo-mono text-[10px] font-bold border uppercase ${
-              isConnected
-                ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
-                : 'bg-amber-500/10 border-amber-500/40 text-amber-300'
-            }`}>
-              {isConnected ? <Cloud size={11} /> : <CloudOff size={11} />}
-              <span>{isConnected ? 'Supabase Live' : 'Offline Demo'}</span>
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl bg-white p-2 text-black shadow-[0_4px_16px_rgba(0,0,0,0.16)]"
+        >
+          <div className="flex items-center gap-3 px-3 py-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-black text-lg font-bold text-white">
+              {name.charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-lg font-bold">{name}</div>
+              <div className="truncate text-sm text-[#5e5e5e]">{currentUser?.email}</div>
             </div>
           </div>
-
-          {/* Menu items */}
-          <div className="space-y-1">
-            <Link
-              to="/rider/profile"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-xs font-neo-grotesk font-semibold text-white transition-colors"
-            >
-              <User size={15} className="text-[#D4FF00]" />
-              <span>Customer Settings</span>
+          <div className="my-1 h-px bg-[#e2e2e2]" />
+          <Link role="menuitem" to="/" onClick={close} className={itemClass}>
+            <Home size={18} /> Home page
+          </Link>
+          <Link role="menuitem" to={isDriver ? '/driver' : '/rider/dashboard'} onClick={close} className={itemClass}>
+            <LayoutGrid size={18} /> {isDriver ? 'Driver console' : 'Dashboard'}
+          </Link>
+          <Link role="menuitem" to={accountPath} onClick={close} className={itemClass}>
+            <User size={18} /> Manage account
+          </Link>
+          {!isDriver && (
+            <Link role="menuitem" to="/rider/trips" onClick={close} className={itemClass}>
+              <Clock size={18} /> Your trips
             </Link>
-
-            <Link
-              to="/help"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-xs font-neo-grotesk font-semibold text-white transition-colors"
-            >
-              <HelpCircle size={15} className="text-[#3B38F5]" />
-              <span>Help Center</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleResetCustomer}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-xs font-neo-grotesk font-semibold text-amber-300 transition-colors cursor-pointer text-left"
-            >
-              <RotateCcw size={15} />
-              <span>Reset Default Customer State</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 text-xs font-neo-grotesk font-semibold text-red-300 transition-colors cursor-pointer text-left"
-            >
-              <LogOut size={15} />
-              <span>Sign Out</span>
-            </button>
-          </div>
+          )}
+          <Link role="menuitem" to="/help" onClick={close} className={itemClass}>
+            <HelpCircle size={18} /> Help
+          </Link>
+          <button role="menuitem" type="button" onClick={handleReset} className={itemClass}>
+            <RotateCcw size={18} /> Reset demo data
+          </button>
+          <div className="my-1 h-px bg-[#e2e2e2]" />
+          <button role="menuitem" type="button" onClick={handleLogout} className={`${itemClass} text-[#d32f2f]`}>
+            <LogOut size={18} /> Sign out
+          </button>
         </div>
       )}
     </div>

@@ -1,12 +1,10 @@
 import { useRideStore } from '../store/rideStore';
-import { useAuthStore } from '../store/authStore';
 
 export function useRide() {
   const rides = useRideStore((s) => s.rides);
   const activeRideId = useRideStore((s) => s.activeRideId);
   const driverOnline = useRideStore((s) => s.driverOnline);
   const bookingDraft = useRideStore((s) => s.bookingDraft);
-  const rejectedRideIds = useRideStore((s) => s.rejectedRideIds);
   const notifications = useRideStore((s) => s.notifications);
   const locations = useRideStore((s) => s.locations);
   const categories = useRideStore((s) => s.categories);
@@ -66,6 +64,7 @@ export function useRide() {
     loadState,
     riderTotalSpent,
     riderCompletedTripsCount: riderCompletedTrips.length,
+    driverOnline,
     updateBookingDraft,
     swapPickupAndDestination,
     setDriverOnline,
