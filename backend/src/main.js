@@ -30,7 +30,13 @@ const PORT = process.env.PORT || 3001;
 
 // Middleware
 app.use(helmet());
-app.use(cors());
+// Render/Vercel put a proxy in front of us: trust it so rate limits see the real client IP.
+app.set('trust proxy', 1);
+
+// CORS_ORIGIN = comma-separated list of allowed frontend origins (e.g. https://rideezz.vercel.app).
+// Unset (local dev) allows any origin.
+const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean);
+app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
 // The event stream carries the JWT in its query string, so it is never written to the access log.
 const isEventStream = (req) => req.originalUrl.startsWith('/api/events');
 app.use(morgan('combined', { skip: isEventStream }));
