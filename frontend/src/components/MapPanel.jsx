@@ -32,7 +32,7 @@ function FitRoute({ points, fitKey }) {
   return null;
 }
 
-export default function MapPanel({ pickup, destination, routeGeometry, driverLocation, height = 'h-72 sm:h-96' }) {
+export default function MapPanel({ pickup, destination, routeGeometry, driverLocation, height = 'h-72 sm:h-96', animateRoute = false }) {
   const ready = hasCoords(pickup) && hasCoords(destination);
   const [pLat, pLng, dLat, dLng] = ready ? [pickup.lat, pickup.lng, destination.lat, destination.lng] : [];
 
@@ -55,7 +55,12 @@ export default function MapPanel({ pickup, destination, routeGeometry, driverLoc
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <FitRoute points={fitPoints} fitKey={fitKey} />
-          <Polyline positions={routePoints} pathOptions={{ color: '#000000', weight: 4 }} />
+          <Polyline
+            // Re-mount per route so the draw-in animation replays when the route changes.
+            key={animateRoute ? routePoints.map((p) => p.join(',')).join(';') : 'route'}
+            positions={routePoints}
+            pathOptions={{ color: '#000000', weight: 4, className: animateRoute ? 'route-draw' : undefined }}
+          />
           <Marker position={[pLat, pLng]} icon={PICKUP_ICON}>
             <Tooltip>Pickup: {pickup.name}</Tooltip>
           </Marker>
