@@ -105,6 +105,18 @@ const defaultDraft = {
   estimatedFare: defaultFare,
 };
 
+/** Toast text for a status change made by the other party (seen via polling). */
+const statusChangeMessage = (ride) => {
+  const driverName = ride.assignedDriver?.name || 'Your driver';
+  return {
+    driver_assigned: `${driverName} accepted your ride and is on the way.`,
+    driver_arriving: `${driverName} has arrived at your pickup.`,
+    in_progress: 'Your trip has started. Enjoy the ride!',
+    completed: `You've arrived. Fare: ₹${Math.round(ride.finalFare || ride.estimatedFare || 0)}.`,
+    cancelled: 'This ride was cancelled.',
+  }[ride.status];
+};
+
 export const useRideStore = create((set, get) => ({
   rides: SEED_RIDES,
   activeRideId: null, // ID of currently active ride in progress
@@ -134,23 +146,32 @@ export const useRideStore = create((set, get) => ({
     }
   },
 
-  loadRides: async () => {
-    set({ isLoading: true });
+  /**
+   * Fetch rides from the server (it scopes them by role). `silent` is used by the
+   * background poll: no loading flag, and toasts announce status changes made by the other side.
+   */
+  loadRides: async ({ silent = false } = {}) => {
+    if (!silent) set({ isLoading: true });
     try {
-      const rides = await api.getRides(true);
-      if (rides.length) {
-        set((state) => ({
-          rides: rides.map((ride) => {
-            const local = state.rides.find((r) => r.id === ride.id);
-            return local ? { ...ride, rating: local.rating, ratingFeedback: local.ratingFeedback } : ride;
-          }),
-        }));
+      const fresh = await api.getRides();
+      const before = Object.fromEntries(get().rides.map((r) => [r.id, r.status]));
+      set((state) => ({
+        isConnected: true,
+        rides: fresh.map((ride) => {
+          const local = state.rides.find((r) => r.id === ride.id);
+          return local?.ratingFeedback && !ride.ratingFeedback ? { ...ride, ratingFeedback: local.ratingFeedback } : ride;
+        }),
+      }));
+      if (silent) {
+        fresh.forEach((ride) => {
+          const message = before[ride.id] && before[ride.id] !== ride.status && statusChangeMessage(ride);
+          if (message) get().addToast(message, ride.status === 'cancelled' ? 'error' : 'success');
+        });
       }
-      set({ isConnected: true });
-    } catch (err) {
+    } catch {
       set({ isConnected: false });
     } finally {
-      set({ isLoading: false });
+      if (!silent) set({ isLoading: false });
     }
   },
 
@@ -398,15 +419,8 @@ export const useRideStore = create((set, get) => ({
 
   // Reset local view and reload everything from the database
   resetAllRideData: async () => {
-    set({
-      rides: [],
-      activeRideId: null,
-      driverOnline: true,
-      bookingDraft: defaultDraft,
-      rejectedRideIds: [],
-    });
-    api.saveState({ draft: defaultDraft }).catch(() => set({ isConnected: false }));
-    await get().loadRides();
-    get().addToast("Ride data reloaded from the database.", "info");
+    set({ rides: [], activeRideId: null, rejectedRideIds: [] });
+    await Promise.all([get().loadCatalog(), get().loadRides(), get().loadState()]);
+    get().addToast(get().isConnected ? 'Your data was reloaded from the server.' : "Couldn't reach the server. Try again.", get().isConnected ? 'success' : 'error');
   },
 }));

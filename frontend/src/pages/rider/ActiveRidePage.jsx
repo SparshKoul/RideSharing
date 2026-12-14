@@ -7,7 +7,7 @@ import MapPanel from '../../components/MapPanel';
 import StatusBadge from '../../components/StatusBadge';
 import DriverCard from '../../components/DriverCard';
 import ConfirmModal from '../../components/ConfirmModal';
-import { formatCurrency, formatDistance, formatDuration, formatDateTime, getRidePin } from '../../utils/formatters';
+import { formatCurrency, formatDistance, formatDuration, formatDateTime, getRidePin, shortRideId } from '../../utils/formatters';
 
 const CANCELLATION_REASONS = [
   'Wait time is too long',
@@ -134,7 +134,7 @@ export default function ActiveRidePage() {
         <section aria-live="polite">
           <div className="flex flex-wrap items-center gap-2 text-sm text-[#5e5e5e]">
             <StatusBadge status={ride.status} />
-            <span>Trip {ride.id}</span>
+            <span>Trip {shortRideId(ride.id)}</span>
             {ride.category?.name && (
               <>
                 <span aria-hidden="true">·</span>

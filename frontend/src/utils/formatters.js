@@ -42,6 +42,9 @@ export function formatDateTime(isoString) {
   });
 }
 
+/** Short, readable trip reference for display (full id stays in URLs). */
+export const shortRideId = (id) => String(id ?? '').replace(/-/g, '').slice(0, 8).toUpperCase();
+
 /**
  * 4-digit trip PIN the rider shows and the driver must enter to start the trip.
  * shortcut: rides carry no server OTP yet, so it is derived from the ride id; use ride.otp once the backend issues one.

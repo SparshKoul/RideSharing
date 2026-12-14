@@ -132,7 +132,7 @@ export const adaptRide = (row) => {
     id: row.id,
     riderId: row.rider_id,
     driverId: row.driver_id,
-    riderName: HARDCODED_CUSTOMER.name,
+    riderName: row.riderName || 'Rider',
     riderPhone: HARDCODED_CUSTOMER.phone,
     riderRating: HARDCODED_CUSTOMER.rating,
     pickup,
@@ -208,7 +208,7 @@ export const submitRating = (id, rating, feedback) =>
   request(`/rides/${id}/rate`, { method: 'POST', body: { rating, feedback } });
 
 export const acceptRide = async (id) =>
-  request(`/rides/${id}/accept`, { method: 'POST', body: {} });
+  adaptRide(await request(`/rides/${id}/accept`, { method: 'POST', body: {} }));
 
 export const completeRide = async (id, finalFare) =>
   request(`/rides/${id}/driverComplete`, { method: 'POST', body: { finalFare } });

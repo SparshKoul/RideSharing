@@ -4,6 +4,7 @@ export function useRide() {
   const rides = useRideStore((s) => s.rides);
   const activeRideId = useRideStore((s) => s.activeRideId);
   const driverOnline = useRideStore((s) => s.driverOnline);
+  const rejectedRideIds = useRideStore((s) => s.rejectedRideIds);
   const bookingDraft = useRideStore((s) => s.bookingDraft);
   const notifications = useRideStore((s) => s.notifications);
   const locations = useRideStore((s) => s.locations);
@@ -34,8 +35,10 @@ export function useRide() {
   const resetAllRideData = useRideStore((s) => s.resetAllRideData);
 
   // Active ride currently assigned or tracked for the customer
-  const activeRide = rides.find((r) => r.id === activeRideId) ||
-    rides.find((r) => ['searching', 'driver_assigned', 'driver_arriving', 'in_progress'].includes(r.status)) ||
+  // Only live rides count; a finished ride must not keep the "Live trip" UI around.
+  const LIVE = ['searching', 'driver_assigned', 'driver_arriving', 'in_progress'];
+  const activeRide = rides.find((r) => r.id === activeRideId && LIVE.includes(r.status)) ||
+    rides.find((r) => LIVE.includes(r.status)) ||
     null;
 
   // Completed trips
@@ -65,6 +68,7 @@ export function useRide() {
     riderTotalSpent,
     riderCompletedTripsCount: riderCompletedTrips.length,
     driverOnline,
+    rejectedRideIds,
     updateBookingDraft,
     swapPickupAndDestination,
     setDriverOnline,

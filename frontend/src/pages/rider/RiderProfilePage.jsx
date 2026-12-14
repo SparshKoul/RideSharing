@@ -5,7 +5,7 @@ import { useRide } from '../../hooks/useRide';
 import ConfirmModal from '../../components/ConfirmModal';
 
 export default function RiderProfilePage() {
-  const { currentUser, role, updateRiderProfile, resetAuthData } = useAuth();
+  const { currentUser, role, updateRiderProfile } = useAuth();
   const { resetAllRideData, addToast } = useRide();
   const isDriver = role === 'driver';
   const roleLabel = isDriver ? 'Driver' : 'Rider';
@@ -21,8 +21,8 @@ export default function RiderProfilePage() {
     addToast('Profile changes saved', 'success');
   };
 
+  // Reload trips and the booking draft from the database; the session stays signed in.
   const handleReset = () => {
-    resetAuthData();
     resetAllRideData();
     setIsResetModalOpen(false);
   };
@@ -109,21 +109,21 @@ export default function RiderProfilePage() {
       </section>
 
       <section className="rounded-2xl border border-[#e2e2e2] p-6 sm:p-8">
-        <h2 className="text-xl font-bold">Demo data</h2>
+        <h2 className="text-xl font-bold">Sync data</h2>
         <p className="mt-2 text-base text-[#5e5e5e]">
-          Reset ride history, draft bookings and active trips back to the demo defaults.
+          Reload your trips and saved booking from the server. Use this if something looks out of date.
         </p>
-        <button type="button" onClick={() => setIsResetModalOpen(true)} className="uber-btn uber-btn-danger mt-4">
+        <button type="button" onClick={() => setIsResetModalOpen(true)} className="uber-btn uber-btn-ghost mt-4">
           <RotateCcw size={16} aria-hidden="true" />
-          Restore defaults
+          Reload my data
         </button>
       </section>
 
       <ConfirmModal
         isOpen={isResetModalOpen}
-        title="Restore default state?"
-        description="This signs you out and resets sample trips to their default values."
-        confirmLabel="Yes, restore"
+        title="Reload your data?"
+        description="Your trips and booking draft will be reloaded from the server. You stay signed in."
+        confirmLabel="Reload"
         cancelLabel="Cancel"
         isDanger={false}
         onConfirm={handleReset}

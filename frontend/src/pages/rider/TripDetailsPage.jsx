@@ -5,7 +5,7 @@ import { useRide } from '../../hooks/useRide';
 import StatusBadge from '../../components/StatusBadge';
 import DriverCard from '../../components/DriverCard';
 import MapPanel from '../../components/MapPanel';
-import { formatCurrency, formatDistance, formatDuration, formatDateTime } from '../../utils/formatters';
+import { formatCurrency, formatDistance, formatDuration, formatDateTime, shortRideId } from '../../utils/formatters';
 
 export default function TripDetailsPage() {
   const { id } = useParams();
@@ -59,7 +59,7 @@ export default function TripDetailsPage() {
           <StatusBadge status={trip.status} />
           <span>{dateLabel}</span>
           <span aria-hidden="true">·</span>
-          <span>Trip {trip.id}</span>
+          <span>Trip {shortRideId(trip.id)}</span>
         </div>
       </div>
 

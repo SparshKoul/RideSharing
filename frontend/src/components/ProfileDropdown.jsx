@@ -7,7 +7,7 @@ import { useRide } from '../hooks/useRide';
 export default function ProfileDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
-  const { currentUser, resetAuthData, logout, role } = useAuth();
+  const { currentUser, logout, role } = useAuth();
   const { resetAllRideData, addToast } = useRide();
   const location = useLocation();
   const isDriver = role === 'driver' || location.pathname.startsWith('/driver');
@@ -30,11 +30,10 @@ export default function ProfileDropdown() {
 
   const close = () => setIsOpen(false);
 
+  // Reload from the database without signing out (resetAllRideData shows its own toast).
   const handleReset = () => {
-    resetAuthData();
     resetAllRideData();
     close();
-    addToast('Demo data reset to defaults.', 'success');
   };
 
   const handleLogout = () => {
@@ -97,7 +96,7 @@ export default function ProfileDropdown() {
             <HelpCircle size={18} /> Help
           </Link>
           <button role="menuitem" type="button" onClick={handleReset} className={itemClass}>
-            <RotateCcw size={18} /> Reset demo data
+            <RotateCcw size={18} /> Reload my data
           </button>
           <div className="my-1 h-px bg-[#e2e2e2]" />
           <button role="menuitem" type="button" onClick={handleLogout} className={`${itemClass} text-[#d32f2f]`}>
