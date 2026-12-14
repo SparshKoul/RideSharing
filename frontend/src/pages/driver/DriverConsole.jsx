@@ -24,11 +24,12 @@ import {
   YAxis,
 } from 'recharts';
 import { useRide } from '../../hooks/useRide';
+import { useAuth } from '../../hooks/useAuth';
 import { DEFAULT_DEMO_DRIVER } from '../../data/drivers';
 import StatusBadge from '../../components/StatusBadge';
 import StatCard from '../../components/StatCard';
 import EmptyState from '../../components/EmptyState';
-import { formatCurrency, formatDateTime, formatDistance, formatDuration, getRidePin } from '../../utils/formatters';
+import { formatCurrency, formatDateTime, formatDistance, formatDuration, getRidePin, shortRideId } from '../../utils/formatters';
 
 const sections = [
   { key: 'overview', label: 'Overview', to: '/driver', icon: Activity },
@@ -38,6 +39,13 @@ const sections = [
 ];
 
 const DRIVER_STATUSES = ['driver_assigned', 'driver_arriving', 'in_progress'];
+
+const daysAgo = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d;
+};
+const sameDay = (iso, day) => Boolean(iso) && new Date(iso).toDateString() === day.toDateString();
 
 const STATUS_HEADLINE = {
   driver_assigned: 'Head to pickup',
@@ -92,8 +100,7 @@ function EarningsChart({ data, height }) {
 export default function DriverConsole({ section = 'overview' }) {
   const {
     rides,
-    activeRide,
-    completedTrips,
+    drivers,
     driverOnline,
     setDriverOnline,
     driverAcceptRide,
@@ -103,25 +110,38 @@ export default function DriverConsole({ section = 'overview' }) {
     createSampleRequest,
     addToast,
   } = useRide();
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
   const otpId = useId();
   const [rejectedIds, setRejectedIds] = useState([]);
   const [otp, setOtp] = useState('');
   const [otpError, setOtpError] = useState('');
 
-  const driver = DEFAULT_DEMO_DRIVER;
+  // The logged-in driver's own profile (drivers.id === users.id on the backend).
+  const myId = currentUser?.id;
+  const profile = drivers.find((d) => d.id === myId);
+  const driver = {
+    name: profile?.name || currentUser?.name || 'Driver',
+    rating: profile?.rating ?? 5,
+    tripsCompleted: profile?.tripsCompleted ?? 0,
+    vehicle: profile?.vehicle || DEFAULT_DEMO_DRIVER.vehicle,
+  };
   const requests = rides.filter((r) => r.status === 'searching' && !rejectedIds.includes(r.id));
-  const assigned = rides.find((r) => r.assignedDriver?.id === driver.id && DRIVER_STATUSES.includes(r.status));
-  // activeRide can be a rider-side 'searching' ride, which has no driver action; ignore it here.
-  const currentTrip = assigned || (activeRide && DRIVER_STATUSES.includes(activeRide.status) ? activeRide : null);
-  const totalEarnings = completedTrips.reduce((sum, r) => sum + (r.driverEarnings || 0), 0);
-  const todayEarnings = driver.todayEarnings + totalEarnings;
+  const currentTrip = rides.find((r) => r.driverId === myId && DRIVER_STATUSES.includes(r.status)) || null;
+  const completedTrips = rides.filter((r) => r.status === 'completed' && r.driverId === myId);
+  const sumEarnings = (list) => list.reduce((sum, r) => sum + (r.driverEarnings || 0), 0);
+  const totalEarnings = sumEarnings(completedTrips);
+  const todayEarnings = sumEarnings(completedTrips.filter((r) => sameDay(r.completedAt, daysAgo(0))));
 
   const weeklyData = useMemo(() => {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const base = [1240, 1680, 980, 1920, 1580, 2240, 1120];
-    return days.map((day, i) => ({ day, earnings: base[i] + (i === 6 ? Math.round(totalEarnings / 2) : 0) }));
-  }, [totalEarnings]);
+    return Array.from({ length: 7 }, (_, i) => {
+      const day = daysAgo(6 - i);
+      return {
+        day: day.toLocaleDateString('en-IN', { weekday: 'short' }),
+        earnings: sumEarnings(completedTrips.filter((r) => sameDay(r.completedAt, day))),
+      };
+    });
+  }, [completedTrips]);
   const weekTotal = weeklyData.reduce((s, d) => s + d.earnings, 0);
 
   const toggleOnline = () => {
@@ -134,16 +154,14 @@ export default function DriverConsole({ section = 'overview' }) {
     addToast('Request dismissed.', 'info');
   };
 
-  const accept = (ride) => {
-    driverAcceptRide(ride.id);
-    addToast(`Trip ${ride.id} accepted.`, 'success');
-    navigate('/driver/active');
+  // The store shows the toast; only move to the trip screen if the server gave us the ride.
+  const accept = async (ride) => {
+    if (await driverAcceptRide(ride.id)) navigate('/driver/active');
   };
 
   const nextAction = (ride) => {
     if (ride.status === 'driver_assigned') {
       driverMarkArriving(ride.id);
-      addToast('Marked as arrived at pickup.', 'info');
     } else if (ride.status === 'driver_arriving') {
       // Same PIN the rider sees on their live trip screen (see getRidePin).
       if (!/^\d{4}$/.test(otp)) {
@@ -157,7 +175,6 @@ export default function DriverConsole({ section = 'overview' }) {
       setOtp('');
       setOtpError('');
       driverStartTrip(ride.id, otp);
-      addToast('Trip started.', 'success');
     } else if (ride.status === 'in_progress') {
       driverCompleteTrip(ride.id);
     }
@@ -209,19 +226,6 @@ export default function DriverConsole({ section = 'overview' }) {
         <h1 className="mt-1 text-3xl font-bold sm:text-4xl">{sections.find((s) => s.key === section)?.label}</h1>
       </div>
 
-      <nav aria-label="Driver sections" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {sections.map(({ key, label, to, icon: Icon }) => (
-          <Link
-            key={key}
-            to={to}
-            aria-current={section === key ? 'page' : undefined}
-            className={`uber-btn uber-btn-sm shrink-0 ${section === key ? 'uber-btn-primary' : 'uber-btn-ghost'}`}
-          >
-            <Icon size={16} aria-hidden="true" /> {label}
-          </Link>
-        ))}
-      </nav>
-
       {(section === 'overview' || section === 'requests') && onlineCard}
 
       {/* ---------- Overview ---------- */}
@@ -229,7 +233,7 @@ export default function DriverConsole({ section = 'overview' }) {
         <div className="space-y-8">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard title="Today's earnings" value={formatCurrency(todayEarnings)} icon={Wallet} subtitle="Net after commission" />
-            <StatCard title="Completed trips" value={completedTrips.length + driver.tripsCompleted} icon={CheckCircle2} subtitle="Lifetime" />
+            <StatCard title="Completed trips" value={Math.max(driver.tripsCompleted, completedTrips.length)} icon={CheckCircle2} subtitle="Lifetime" />
             <StatCard title="Your rating" value={driver.rating} icon={Star} subtitle="Across all trips" />
             <StatCard title="Pending requests" value={driverOnline ? requests.length : 0} icon={Activity} subtitle={driverOnline ? 'Accept to get started' : 'Go online to receive'} />
           </div>
@@ -348,7 +352,7 @@ export default function DriverConsole({ section = 'overview' }) {
             <section className="rounded-2xl border border-[#e2e2e2] p-5 sm:p-6 lg:col-span-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <StatusBadge status={currentTrip.status} size="lg" />
-                <span className="text-sm text-[#757575]">Trip {currentTrip.id}</span>
+                <span className="text-sm text-[#757575]">Trip {shortRideId(currentTrip.id)}</span>
               </div>
               <h2 className="mt-4 text-2xl font-bold sm:text-3xl">{STATUS_HEADLINE[currentTrip.status]}</h2>
 

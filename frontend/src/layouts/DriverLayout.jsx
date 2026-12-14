@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
 import MobileNavigation from '../components/MobileNavigation';
+import IncomingRequestModal from '../components/IncomingRequestModal';
 
 export default function DriverLayout() {
   return (
@@ -15,6 +16,7 @@ export default function DriverLayout() {
         </main>
       </div>
       <MobileNavigation />
+      <IncomingRequestModal />
     </div>
   );
 }

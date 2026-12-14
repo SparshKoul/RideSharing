@@ -28,11 +28,17 @@ const canView = (ride, user) =>
 const enrichRides = async (rows) => {
   if (!rows || rows.length === 0) return [];
 
-  const [locationsRes, categoriesRes, driversRes] = await Promise.all([
+  const riderIds = [...new Set(rows.map((r) => r.rider_id).filter(Boolean))];
+  const [locationsRes, categoriesRes, driversRes, ridersRes] = await Promise.all([
     supabase.from('locations').select('*'),
     supabase.from('categories').select('*'),
-    supabase.from('drivers').select('*'),
+    supabase.from('drivers').select('id, name, phone, rating, vehicle_jsonb, trips_completed'),
+    supabase.from('users').select('id, full_name, email').in('id', riderIds),
   ]);
+  // Only the rider's display name leaves the server, never their email.
+  const riderNames = Object.fromEntries(
+    (ridersRes.data || []).map((u) => [u.id, u.full_name || u.email?.split('@')[0] || 'Rider'])
+  );
 
   const byId = (list) =>
     Object.fromEntries((list || []).map((item) => [item.id, item]));
@@ -47,6 +53,7 @@ const enrichRides = async (rows) => {
     destination: locations[ride.destination_location_id] || null,
     category: categories[ride.category_id] || null,
     assignedDriver: drivers[ride.driver_id] || null,
+    riderName: riderNames[ride.rider_id] || 'Rider',
   }));
 };
 

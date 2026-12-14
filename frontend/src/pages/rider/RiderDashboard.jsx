@@ -15,7 +15,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useRide } from '../../hooks/useRide';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
-import { formatCurrency, formatDistance, formatDateTime } from '../../utils/formatters';
+import { formatCurrency, formatDistance, formatDateTime, shortRideId } from '../../utils/formatters';
 
 export default function RiderDashboard() {
   const navigate = useNavigate();
@@ -85,7 +85,7 @@ export default function RiderDashboard() {
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-[#757575]">{activeRide.id}</span>
+                <span className="text-sm text-[#757575]">Trip {shortRideId(activeRide.id)}</span>
                 <StatusBadge status={activeRide.status} size="sm" />
               </div>
               <h2 className="mt-1 text-xl font-bold">Trip to {activeRide.destination?.name}</h2>

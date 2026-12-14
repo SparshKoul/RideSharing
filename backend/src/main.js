@@ -29,12 +29,11 @@ app.use(morgan('combined'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Rate limiting
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'production' ? 100 : 5000,
-});
-app.use('/api/', limiter);
+// Rate limiting. The app polls rides every ~4s (≈225 req / 15 min per open tab), so the
+// general cap leaves room for that; login/register get a tight cap against password guessing.
+const isProd = process.env.NODE_ENV === 'production';
+app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: isProd ? 1500 : 10000, standardHeaders: true, legacyHeaders: false }));
+app.use(['/api/auth/login', '/api/auth/register'], rateLimit({ windowMs: 15 * 60 * 1000, max: isProd ? 20 : 500 }));
 
 // Routes
 app.use('/api/auth', authRouter);
@@ -45,10 +44,15 @@ app.use('/api/analytics', analyticsRouter);
 app.use('/api', catalogRouter);
 app.use('/api/state', stateRouter);
 
-// Health check
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'RidePlatform Backend' });
-});
+// Health check: also proves the database is reachable (503 when it is not).
+const health = async (_req, res) => {
+  const started = Date.now();
+  const { error } = await supabase.from('categories').select('id', { head: true, count: 'exact' });
+  const body = { status: error ? 'degraded' : 'ok', service: 'RideEzz Backend', database: error ? 'unreachable' : 'connected', dbLatencyMs: Date.now() - started };
+  res.status(error ? 503 : 200).json(body);
+};
+app.get('/health', health);
+app.get('/api/health', health);
 
 // Error handler
 app.use((err, _req, res, _next) => {
